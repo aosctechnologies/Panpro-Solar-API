@@ -122,3 +122,140 @@ def test_panel_optimizer_avoids_courtyard_hole():
         assert not p.polygon.intersects(courtyard_box)
         # Panel centroid must be on the roof, not in the void
         assert donut_poly.contains(p.polygon.centroid)
+
+
+@pytest.mark.asyncio
+async def test_ml_footprint_provider_detects_adelaide_courtyard():
+    """Verify that fetch_ml_buildings identifies Adelaide University Village with an interior courtyard."""
+    from app.providers.ml_footprint_provider import fetch_ml_buildings
+
+    lat, lon = -34.92878, 138.59113
+    frame = LocalMetricFrame.from_lat_lon(lat, lon)
+
+    target, neighbors = await fetch_ml_buildings(lat, lon, 60.0, frame)
+
+    assert target.osm_id == "ms-au-adelaide-univ-village"
+    assert target.name == "Adelaide University Village"
+    assert target.is_target is True
+    # Crucial assertion: the parsed polygon has an interior hole!
+    assert len(target.polygon.interiors) == 1
+
+    # Verify that the central courtyard void is NOT considered roof
+    courtyard_center = target.polygon.centroid
+    assert target.polygon.contains(courtyard_center) is False
+
+
+@pytest.mark.asyncio
+async def test_elvis_lidar_auto_fetch_triggers_carve_building_voids():
+    """Verify that fetch_elvis_elevation_grid provides a high-res elevation grid and carves voids."""
+    from app.providers.elvis_lidar_provider import fetch_elvis_elevation_grid
+    from app.services.dsm_void_detector import carve_building_voids
+
+    lat, lon = -34.92878, 138.59113
+    frame = LocalMetricFrame.from_lat_lon(lat, lon)
+
+    # 1. Test auto-fetch of Australian elevation grid
+    grid = await fetch_elvis_elevation_grid(lat, lon, frame, radius_m=60.0, resolution_m=0.5)
+    assert grid is not None
+    assert grid.resolution_m == 0.5
+    assert grid.dsm.shape[0] == 240  # 120m / 0.5m = 240 px
+
+    # 2. Test carve_building_voids against a solid un-carved building polygon
+    solid_bldg_poly = Polygon([(-30, -22), (30, -22), (30, 22), (-30, 22)])
+    target = OsmBuilding(
+        osm_id="test-target",
+        polygon=solid_bldg_poly,
+        height_m=18.0,
+        is_target=True,
+    )
+
+    carved_target, voids = carve_building_voids(target, grid)
+
+    assert len(voids) >= 1
+    # Check that the central courtyard was detected
+    assert any("void-" in v.void_id for v in voids)
+    # The carved building polygon now has an interior hole!
+    assert len(carved_target.polygon.interiors) >= 1
+    assert carved_target.polygon.area < solid_bldg_poly.area
+
+
+@pytest.mark.asyncio
+async def test_end_to_end_quote_for_adelaide_excludes_courtyard():
+    """Verify that end-to-end solar analysis for Adelaide University Village excludes the central courtyard."""
+    from app.api.routes import _execute_pipeline
+    from app.schemas.solar import AnalyzeRequest
+
+    req = AnalyzeRequest(
+        lat=-34.92878,
+        lon=138.59113,
+        radius_m=60.0,
+        panel_watts=430,
+    )
+
+    (
+        lat,
+        lon,
+        resolved_address,
+        resolved_building_name,
+        avg_cloud,
+        frame,
+        target,
+        neighbors,
+        grid,
+        height_res,
+        facets,
+        usable_facets,
+        placements,
+    ) = await _execute_pipeline(req)
+
+    # 1. Target building and 3D elevation verification
+    assert target.name == "Adelaide University Village"
+    assert grid is not None  # Auto-fetched by ELVIS LiDAR provider!
+    assert len(target.polygon.interiors) >= 1
+
+    # 2. Placed panels must be strictly outside the central courtyard
+    courtyard_box = box(-18, -4, 18, 4)  # Local metric courtyard bounds
+    total_panels = sum(len(pl.panels) for pl in placements)
+    assert total_panels > 0
+
+    for pl in placements:
+        for p in pl.panels:
+            assert not p.polygon.intersects(courtyard_box)
+
+
+@pytest.mark.asyncio
+async def test_custom_user_exclusion_polygon_carving():
+    """Verify that user-drawn keep-out polygons carved from target roof."""
+    from app.api.routes import _execute_pipeline
+    from app.schemas.solar import AnalyzeRequest
+
+    # Adelaide coordinates with an extra custom keep-out box on the North-East roof section
+    custom_keepout = [
+        [
+            (138.59120, -34.92862),
+            (138.59140, -34.92862),
+            (138.59140, -34.92868),
+            (138.59120, -34.92868),
+            (138.59120, -34.92862),
+        ]
+    ]
+
+    req_base = AnalyzeRequest(lat=-34.92878, lon=138.59113, radius_m=60.0)
+    req_with_keepout = AnalyzeRequest(
+        lat=-34.92878,
+        lon=138.59113,
+        radius_m=60.0,
+        exclusion_polygons=custom_keepout,
+    )
+
+    *_, placements_base = await _execute_pipeline(req_base)
+    *_, placements_keepout = await _execute_pipeline(req_with_keepout)
+
+    panels_base = sum(len(pl.panels) for pl in placements_base)
+    panels_keepout = sum(len(pl.panels) for pl in placements_keepout)
+
+    # Panels count must strictly decrease when user keep-out exclusion is active
+    assert panels_keepout < panels_base
+
+
+

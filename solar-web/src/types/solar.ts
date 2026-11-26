@@ -46,12 +46,16 @@ export interface QuoteRequest {
   monthly_consumption_kwh?: number;
   electricity_rate: number;
   feed_in_tariff: number;
+  daily_supply_charge?: number;
+  tariff_plan_id?: string;
+  tariff_source?: string;
   currency: string;
   roof_material?: RoofMaterial;
   grid_phase: GridPhase;
   include_battery: boolean;
   battery_kwh: number;
   incentive_amount: number;
+  exclusion_polygons?: [number, number][][];
 }
 
 export interface BuildingHeightSummary {
@@ -169,4 +173,6 @@ export interface AddressSuggestion {
   display_name: string;
   lat: number;
   lon: number;
+  postcode?: string | null;
+  state?: string | null;
 }

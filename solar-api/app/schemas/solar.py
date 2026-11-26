@@ -76,6 +76,10 @@ class AnalyzeRequest(BaseModel):
     min_solar_access: float = Field(default=0.70, ge=0.1, le=1.0)
     system_losses: float = Field(default=0.14, ge=0.0, le=0.5)
     grid_resolution_m: float = Field(default=0.5, ge=0.25, le=2.0)
+    exclusion_polygons: list[list[list[float]]] = Field(
+        default_factory=list,
+        description="Optional user-defined keep-out polygons in WGS84 coordinates [[[lon, lat], ...], ...]",
+    )
 
     @model_validator(mode="after")
     def validate_location_input(self) -> AnalyzeRequest:
@@ -161,6 +165,8 @@ class AddressSuggestion(BaseModel):
     display_name: str
     lat: float
     lon: float
+    postcode: str | None = None
+    state: str | None = None
 
 
 class QuoteRequest(AnalyzeRequest):
@@ -173,6 +179,21 @@ class QuoteRequest(AnalyzeRequest):
     )
     electricity_rate: float = Field(default=0.22, gt=0.0, description="Import tariff per kWh")
     feed_in_tariff: float = Field(default=0.08, ge=0.0, description="Export feed-in rate per kWh")
+    daily_supply_charge: float | None = Field(
+        default=None,
+        ge=0.0,
+        description="Optional fixed daily supply charge for tariff attribution",
+    )
+    tariff_plan_id: str | None = Field(
+        default=None,
+        max_length=120,
+        description="Optional live utility tariff plan ID applied",
+    )
+    tariff_source: str | None = Field(
+        default=None,
+        max_length=120,
+        description="Optional live tariff source/retailer label",
+    )
     currency: str = Field(default="USD", min_length=3, max_length=5)
     roof_material: Literal["tile", "metal", "shingle", "flat_concrete"] | None = None
     grid_phase: Literal["single", "three"] = "single"

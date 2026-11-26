@@ -1,0 +1,130 @@
+name: Deploy Panpro Solar MCP Server to AWS
+
+on:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    name: Build, Push to ECR and Deploy
+    runs-on: ubuntu-latest
+    env:
+      AWS_REGION: ap-southeast-2
+      ECR_REPOSITORY: panpro-solar-mcp
+      LAMBDA_FUNCTION: panpro-solar-mcp
+      LAMBDA_ROLE_ARN: arn:aws:iam::497695248454:role/panpro-solar-mcp-lambda-role
+
+    steps:
+      - name: Checkout Source Code
+        uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Configure AWS Credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-region: ${{ secrets.AWS_REGION || env.AWS_REGION }}
+
+      - name: Log in to Amazon ECR
+        id: login-ecr
+        uses: aws-actions/amazon-ecr-login@v2
+
+      - name: Build, Tag, and Push Docker Image
+        id: build-image
+        env:
+          REGISTRY: ${{ steps.login-ecr.outputs.registry }}
+          IMAGE_TAG: ${{ github.sha }}
+        run: |
+          IMAGE_URI="$REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG"
+          IMAGE_LATEST="$REGISTRY/$ECR_REPOSITORY:latest"
+
+          echo "Building container: $IMAGE_URI"
+          docker build \
+            --platform linux/amd64 \
+            --provenance=false \
+            -t "$IMAGE_URI" \
+            -t "$IMAGE_LATEST" \
+            ./solar-mcp
+
+          echo "Pushing images to Amazon ECR..."
+          docker push "$IMAGE_URI"
+          docker push "$IMAGE_LATEST"
+
+          echo "image_uri=$IMAGE_URI" >> $GITHUB_OUTPUT
+
+      - name: Deploy or Update AWS Lambda Function
+        run: |
+          IMAGE_URI="${{ steps.build-image.outputs.image_uri }}"
+          echo "Deploying image URI: $IMAGE_URI to Lambda: $LAMBDA_FUNCTION"
+
+          # Check if function exists
+          if aws lambda get-function --function-name "$LAMBDA_FUNCTION" --region "$AWS_REGION" >/dev/null 2>&1; then
+            echo "Lambda function exists. Updating container image..."
+            aws lambda update-function-code \
+              --function-name "$LAMBDA_FUNCTION" \
+              --image-uri "$IMAGE_URI" \
+              --region "$AWS_REGION"
+            
+            echo "Waiting for function update to complete..."
+            aws lambda wait function-updated \
+              --function-name "$LAMBDA_FUNCTION" \
+              --region "$AWS_REGION"
+          else
+            echo "Lambda function does not exist. Creating new function..."
+            aws lambda create-function \
+              --function-name "$LAMBDA_FUNCTION" \
+              --package-type Image \
+              --code ImageUri="$IMAGE_URI" \
+              --role "$LAMBDA_ROLE_ARN" \
+              --timeout 60 \
+              --memory-size 512 \
+              --region "$AWS_REGION"
+
+            echo "Waiting for function creation to complete..."
+            aws lambda wait function-active-v2 \
+              --function-name "$LAMBDA_FUNCTION" \
+              --region "$AWS_REGION"
+
+            echo "Configuring Lambda Function URL for HTTPS invocation..."
+            aws lambda create-function-url-config \
+              --function-name "$LAMBDA_FUNCTION" \
+              --auth-type NONE \
+              --region "$AWS_REGION" || true
+
+            aws lambda add-permission \
+              --function-name "$LAMBDA_FUNCTION" \
+              --statement-id FunctionURLAllowPublicAccess \
+              --action lambda:InvokeFunctionUrl \
+              --principal "*" \
+              --function-url-auth-type NONE \
+              --region "$AWS_REGION" || true
+
+            aws lambda add-permission \
+              --function-name "$LAMBDA_FUNCTION" \
+              --statement-id FunctionURLAllowPublicInvoke \
+              --action lambda:InvokeFunction \
+              --principal "*" \
+              --region "$AWS_REGION" || true
+          fi
+
+      - name: Retrieve Public Endpoint
+        run: |
+          ENDPOINT=$(aws lambda get-function-url-config \
+            --function-name "$LAMBDA_FUNCTION" \
+            --region "$AWS_REGION" \
+            --query "FunctionUrl" \
+            --output text 2>/dev/null || echo "Function URL not yet active")
+          
+          echo "===================================================="
+          echo "Panpro Solar MCP Server is live at:"
+          echo "$ENDPOINT"
+          echo "Health check: ${ENDPOINT}health"
+          echo "Info & Tools: ${ENDPOINT}info"
+          echo "===================================================="
