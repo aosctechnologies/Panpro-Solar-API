@@ -48,6 +48,7 @@ jobs:
           echo "Building container: $IMAGE_URI"
           docker build \
             --platform linux/amd64 \
+            --provenance=false \
             -t "$IMAGE_URI" \
             -t "$IMAGE_LATEST" \
             ./solar-mcp
