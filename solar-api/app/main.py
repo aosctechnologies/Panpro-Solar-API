@@ -9,6 +9,7 @@ from fastapi.responses import JSONResponse
 from app.api.routes import router
 from app.core.config import get_settings
 from app.schemas.solar import ApiError, ApiResponse
+from mangum import Mangum
 
 settings = get_settings()
 
@@ -24,9 +25,23 @@ app = FastAPI(
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
+    allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+
+@app.get("/")
+async def root_index() -> dict[str, str]:
+    """Root discovery endpoint."""
+    return {
+        "service": settings.app_name,
+        "version": "0.1.0",
+        "status": "online",
+        "docs": "/docs",
+        "health": "/health",
+        "api_prefix": "/v1/solar",
+    }
 
 
 @app.exception_handler(HTTPException)
@@ -46,3 +61,6 @@ async def http_exception_handler(_request: Request, exc: HTTPException) -> JSONR
 
 
 app.include_router(router)
+
+# AWS Lambda ASGI handler
+handler = Mangum(app, lifespan="off")
