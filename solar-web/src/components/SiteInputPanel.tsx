@@ -203,47 +203,27 @@ export const SiteInputPanel: React.FC<SiteInputPanelProps> = ({ loading, onSubmi
       className="card"
       style={{ padding: 24, display: 'flex', flexDirection: 'column', gap: 18, alignSelf: 'start' }}
     >
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
         <h2 style={{ margin: 0, fontSize: 16, fontWeight: 500, display: 'flex', alignItems: 'center', gap: 8, color: 'var(--text-primary)' }}>
-          <MapPin size={17} color="var(--color-olive)" />
-          Site Details — Panpro Solar API
+          <MapPin size={17} color="var(--color-olive)" style={{ flexShrink: 0 }} />
+          <span>Site Details — Panpro Solar API</span>
         </h2>
-        <div style={{ display: 'flex', gap: 3, background: 'rgba(61, 74, 92, 0.06)', padding: 3, borderRadius: 'var(--radius-pill)' }}>
+        <div className="segmented-control" style={{ width: '100%', display: 'flex', padding: 3, boxSizing: 'border-box' }}>
           <button
             type="button"
+            className={`segmented-item ${mode === 'address' ? 'segmented-item-active' : ''}`}
             onClick={() => setMode('address')}
-            style={{
-              border: 'none',
-              padding: '4px 12px',
-              borderRadius: 'var(--radius-pill)',
-              fontSize: 12,
-              fontWeight: 400,
-              cursor: 'pointer',
-              background: mode === 'address' ? 'var(--bg-surface)' : 'transparent',
-              color: mode === 'address' ? 'var(--text-primary)' : 'var(--text-secondary)',
-              boxShadow: mode === 'address' ? '0 1px 4px rgba(61, 74, 92, 0.05)' : 'none',
-              transition: 'all 300ms ease',
-            }}
+            style={{ flex: 1, padding: '7px 14px', fontSize: 13 }}
           >
-            address
+            Address
           </button>
           <button
             type="button"
+            className={`segmented-item ${mode === 'coords' ? 'segmented-item-active' : ''}`}
             onClick={() => setMode('coords')}
-            style={{
-              border: 'none',
-              padding: '4px 12px',
-              borderRadius: 'var(--radius-pill)',
-              fontSize: 12,
-              fontWeight: 400,
-              cursor: 'pointer',
-              background: mode === 'coords' ? 'var(--bg-surface)' : 'transparent',
-              color: mode === 'coords' ? 'var(--text-primary)' : 'var(--text-secondary)',
-              boxShadow: mode === 'coords' ? '0 1px 4px rgba(61, 74, 92, 0.05)' : 'none',
-              transition: 'all 300ms ease',
-            }}
+            style={{ flex: 1, padding: '7px 14px', fontSize: 13 }}
           >
-            lat / lon
+            Coordinates (Lat / Lon)
           </button>
         </div>
       </div>
@@ -614,12 +594,14 @@ const labelStyle: React.CSSProperties = {
 
 const inputStyle: React.CSSProperties = {
   width: '100%',
-  padding: '10px 14px',
+  height: 42,
+  padding: '0 14px',
+  boxSizing: 'border-box',
   borderRadius: 'var(--radius-inputs)',
   border: '1px solid var(--border-input)',
   background: 'var(--bg-surface)',
   color: 'var(--text-primary)',
-  fontSize: 13,
+  fontSize: 13.5,
   fontWeight: 400,
   outline: 'none',
   transition: 'border-color 300ms ease, box-shadow 300ms ease',

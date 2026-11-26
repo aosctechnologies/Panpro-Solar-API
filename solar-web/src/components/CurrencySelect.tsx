@@ -109,34 +109,27 @@ export const CurrencySelect: React.FC<CurrencySelectProps> = ({
           alignItems: 'center',
           justifyContent: 'space-between',
           cursor: 'pointer',
-          padding: '10px 14px',
+          height: 42,
+          padding: '0 14px',
+          boxSizing: 'border-box',
           background: 'var(--bg-surface)',
           border: '1px solid var(--border-input)',
           borderRadius: 'var(--radius-inputs)',
           color: 'var(--text-primary)',
-          fontSize: 13,
+          fontSize: 13.5,
           fontWeight: 400,
           transition: 'all 300ms ease',
         }}
       >
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8, overflow: 'hidden' }}>
-          <span
-            style={{
-              background: 'var(--bg-sand-bed)',
-              color: 'var(--color-slate-blue)',
-              padding: '2px 7px',
-              borderRadius: 'var(--radius-pill)',
-              fontSize: 11.5,
-              fontWeight: 500,
-            }}
-          >
-            {selectedCurrency.code} ({selectedCurrency.symbol})
+        <div style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0, overflow: 'hidden' }}>
+          <span style={{ fontSize: 13.5, fontWeight: 500, color: 'var(--text-primary)', whiteSpace: 'nowrap' }}>
+            {selectedCurrency.code}
           </span>
-          <span style={{ fontSize: 13, color: 'var(--text-secondary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-            {selectedCurrency.name}
+          <span style={{ fontSize: 13, color: 'var(--text-secondary)', whiteSpace: 'nowrap' }}>
+            ({selectedCurrency.symbol})
           </span>
         </div>
-        <ChevronDown size={14} color="var(--text-muted)" style={{ flexShrink: 0 }} />
+        <ChevronDown size={14} color="var(--text-muted)" style={{ flexShrink: 0, marginLeft: 6 }} />
       </div>
 
       {isOpen && (
@@ -144,13 +137,14 @@ export const CurrencySelect: React.FC<CurrencySelectProps> = ({
           style={{
             position: 'absolute',
             top: 'calc(100% + 6px)',
-            left: 0,
             right: 0,
+            width: 280,
+            maxWidth: '90vw',
             zIndex: 100,
             background: 'var(--bg-surface)',
             border: '1px solid var(--border-subtle)',
             borderRadius: 'var(--radius-inputs)',
-            boxShadow: 'var(--shadow-md)',
+            boxShadow: '0 6px 20px rgba(61, 74, 92, 0.08), 0 2px 8px rgba(61, 74, 92, 0.04)',
             padding: 8,
             maxHeight: 280,
             overflowY: 'auto',
@@ -167,12 +161,13 @@ export const CurrencySelect: React.FC<CurrencySelectProps> = ({
               ref={inputRef}
               id={id}
               type="text"
-              placeholder="Search currency, code, or symbol..."
+              placeholder="Search currency or symbol..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               style={{
                 width: '100%',
-                padding: '7px 10px 7px 28px',
+                height: 34,
+                padding: '0 10px 0 28px',
                 fontSize: 12.5,
                 borderRadius: 'var(--radius-sm)',
                 border: '1px solid var(--border-subtle)',
@@ -215,28 +210,33 @@ export const CurrencySelect: React.FC<CurrencySelectProps> = ({
                       if (!isSelected) e.currentTarget.style.background = 'transparent';
                     }}
                   >
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0, overflow: 'hidden' }}>
                       <span
                         style={{
-                          fontSize: 12,
-                          fontWeight: 500,
+                          fontSize: 12.5,
+                          fontWeight: 600,
                           color: 'var(--color-slate-blue)',
-                          minWidth: 40,
+                          minWidth: 36,
+                          whiteSpace: 'nowrap',
                         }}
                       >
                         {item.code}
                       </span>
-                      <span style={{ fontSize: 12.5, color: 'var(--text-secondary)' }}>
+                      <span style={{ fontSize: 12.5, color: 'var(--text-secondary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                         {item.name}
                       </span>
                     </div>
                     <span
                       style={{
                         fontSize: 12,
+                        fontWeight: 500,
                         color: 'var(--text-muted)',
-                        padding: '1px 6px',
-                        background: 'rgba(61, 74, 92, 0.05)',
-                        borderRadius: 4,
+                        padding: '1px 7px',
+                        background: 'rgba(61, 74, 92, 0.06)',
+                        borderRadius: 'var(--radius-pill)',
+                        whiteSpace: 'nowrap',
+                        marginLeft: 8,
+                        flexShrink: 0,
                       }}
                     >
                       {item.symbol}
