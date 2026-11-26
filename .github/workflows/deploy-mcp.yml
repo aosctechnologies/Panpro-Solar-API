@@ -105,6 +105,13 @@ jobs:
               --principal "*" \
               --function-url-auth-type NONE \
               --region "$AWS_REGION" || true
+
+            aws lambda add-permission \
+              --function-name "$LAMBDA_FUNCTION" \
+              --statement-id FunctionURLAllowPublicInvoke \
+              --action lambda:InvokeFunction \
+              --principal "*" \
+              --region "$AWS_REGION" || true
           fi
 
       - name: Retrieve Public Endpoint
