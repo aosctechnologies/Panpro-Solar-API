@@ -152,6 +152,30 @@ class ToolCallRequest(BaseModel):
     arguments: dict[str, Any] = {}
 
 
+@app.get("/")
+async def root_index() -> dict:
+    """Welcome and discovery endpoint for the MCP server."""
+    return {
+        "service": settings.server_name,
+        "version": settings.server_version,
+        "status": "online",
+        "description": "Panpro Solar Model Context Protocol (MCP) Server is active and operational.",
+        "endpoints": {
+            "health": "/health",
+            "info": "/info",
+            "docs": "/docs",
+            "mcp_call": "/mcp/call",
+        },
+        "available_tools": [
+            "search_address",
+            "geocode_location",
+            "analyze_solar_potential",
+            "calculate_solar_quotation",
+            "system_health",
+        ],
+    }
+
+
 @app.get("/health")
 async def health_check() -> dict:
     """Standard container and load-balancer health check endpoint."""

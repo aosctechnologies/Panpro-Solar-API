@@ -13,6 +13,16 @@ def client() -> TestClient:
     return TestClient(app)
 
 
+def test_root_index_endpoint(client: TestClient) -> None:
+    """Verify / returns 200 OK and service overview."""
+    resp = client.get("/")
+    assert resp.status_code == 200
+    data = resp.json()
+    assert data["status"] == "online"
+    assert "panpro-solar-mcp" in data["service"]
+    assert "endpoints" in data
+
+
 def test_health_check_endpoint(client: TestClient) -> None:
     """Verify /health returns 200 OK and healthy status."""
     resp = client.get("/health")
