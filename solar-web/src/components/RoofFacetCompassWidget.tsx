@@ -41,57 +41,58 @@ export const RoofFacetCompassWidget: React.FC<RoofFacetCompassWidgetProps> = ({
 
   return (
     <div className="card" style={{ padding: '18px 20px' }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontWeight: 700, fontSize: 14 }}>
-          <Compass size={16} color="var(--accent-sun)" />
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, marginBottom: 14, flexWrap: 'wrap' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontWeight: 500, fontSize: 14, color: 'var(--text-primary)' }}>
+          <Compass size={16} color="var(--color-olive)" />
           <span>Roof Facet Geometry &amp; Solar Orientation</span>
         </div>
-        <span className="badge badge-info" style={{ fontSize: 11 }}>
+        <span className="badge badge-info" style={{ fontSize: 10.5, padding: '3px 9px', whiteSpace: 'nowrap', flexShrink: 0 }}>
           {facets.length} Facet{facets.length > 1 ? 's' : ''} Analyzed
         </span>
       </div>
 
-      <div style={{ display: 'grid', gridTemplateColumns: '130px 1fr', gap: 18, alignItems: 'center' }}>
+      <div style={{ display: 'grid', gridTemplateColumns: '120px 1fr', gap: 16, alignItems: 'center' }}>
         {/* Apple-style Compass Rose SVG */}
         <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
           <svg viewBox="0 0 100 100" style={{ width: 100, height: 100, display: 'block' }}>
             {/* Outer Compass Ring */}
-            <circle cx={50} cy={50} r={46} fill="#f8fafc" stroke="#e2e8f0" strokeWidth={2} />
-            <circle cx={50} cy={50} r={40} fill="none" stroke="#cbd5e1" strokeWidth={0.8} strokeDasharray="2 2" />
+            <circle cx={50} cy={50} r={46} fill="var(--bg-card-warm)" stroke="var(--border-subtle)" strokeWidth={1.5} />
+            <circle cx={50} cy={50} r={40} fill="none" stroke="var(--border-subtle)" strokeWidth={0.8} strokeDasharray="2 2" />
 
             {/* Cardinal Markers */}
-            <text x={50} y={15} fontSize={9} textAnchor="middle" fill="#64748b" fontWeight={700}>N</text>
-            <text x={87} y={53} fontSize={9} textAnchor="middle" fill="#64748b" fontWeight={700}>E</text>
-            <text x={50} y={92} fontSize={9} textAnchor="middle" fill="#0284c7" fontWeight={800}>S</text>
-            <text x={13} y={53} fontSize={9} textAnchor="middle" fill="#64748b" fontWeight={700}>W</text>
+            <text x={50} y={15} fontSize={9} textAnchor="middle" fill="var(--text-secondary)" fontWeight={500}>N</text>
+            <text x={87} y={53} fontSize={9} textAnchor="middle" fill="var(--text-secondary)" fontWeight={500}>E</text>
+            <text x={50} y={92} fontSize={9} textAnchor="middle" fill="var(--color-slate-blue)" fontWeight={600}>S</text>
+            <text x={13} y={53} fontSize={9} textAnchor="middle" fill="var(--text-secondary)" fontWeight={500}>W</text>
 
             {/* Azimuth Indicator Needle rotated to azimuth degrees */}
             <g transform={`rotate(${azimuth}, 50, 50)`}>
               {/* South / Active pointer */}
-              <polygon points="50,18 54,50 46,50" fill="#f59e0b" />
+              <polygon points="50,18 54,50 46,50" fill="var(--color-olive)" />
               {/* Opposite tail */}
-              <polygon points="50,82 53,50 47,50" fill="#94a3b8" />
-              <circle cx={50} cy={50} r={4} fill="#ffffff" stroke="#0f172a" strokeWidth={1.5} />
+              <polygon points="50,82 53,50 47,50" fill="var(--text-muted)" />
+              <circle cx={50} cy={50} r={4} fill="#ffffff" stroke="var(--color-slate-blue)" strokeWidth={1.5} />
             </g>
           </svg>
-          <span style={{ fontSize: 11, fontWeight: 700, color: '#f59e0b', marginTop: 4 }}>
+          <span style={{ fontSize: 11, fontWeight: 500, color: 'var(--color-olive)', marginTop: 4 }}>
             {getCardinal(azimuth)}
           </span>
         </div>
 
-        {/* Detailed Geometry & Packing Metrics */}
+        {/* Detailed Geometry & Packing Metrics — Warm Sub-Card */}
         <div
+          className="card-warm tabular-nums"
           style={{
             display: 'grid',
             gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))',
             gap: 12,
+            padding: '14px 16px',
             fontSize: 12.5,
           }}
-          className="tabular-nums"
         >
           <div>
-            <div style={{ color: 'var(--text-muted)', fontSize: 10.5, fontWeight: 600 }}>AZIMUTH &amp; TILT</div>
-            <div style={{ fontWeight: 700, fontSize: 14, marginTop: 1 }}>
+            <div style={{ color: 'var(--text-secondary)', fontSize: 11, fontWeight: 400 }}>Azimuth &amp; tilt</div>
+            <div style={{ fontWeight: 500, fontSize: 14, color: 'var(--text-primary)', marginTop: 2 }}>
               {azimuth}° Azimuth &middot; {tilt}° Pitch
             </div>
             <div style={{ fontSize: 11, color: 'var(--text-secondary)' }}>
@@ -100,8 +101,8 @@ export const RoofFacetCompassWidget: React.FC<RoofFacetCompassWidgetProps> = ({
           </div>
 
           <div>
-            <div style={{ color: 'var(--text-muted)', fontSize: 10.5, fontWeight: 600 }}>ROOF PACKING RATIO</div>
-            <div style={{ fontWeight: 700, fontSize: 14, marginTop: 1, color: '#0284c7' }}>
+            <div style={{ color: 'var(--text-secondary)', fontSize: 11, fontWeight: 400 }}>Roof packing ratio</div>
+            <div style={{ fontWeight: 500, fontSize: 14, color: 'var(--color-slate-blue)', marginTop: 2 }}>
               {packingRatio}% Usable
             </div>
             <div style={{ fontSize: 11, color: 'var(--text-secondary)' }}>
@@ -110,8 +111,8 @@ export const RoofFacetCompassWidget: React.FC<RoofFacetCompassWidgetProps> = ({
           </div>
 
           <div>
-            <div style={{ color: 'var(--text-muted)', fontSize: 10.5, fontWeight: 600 }}>ARRAY POWER DENSITY</div>
-            <div style={{ fontWeight: 700, fontSize: 14, marginTop: 1 }}>
+            <div style={{ color: 'var(--text-secondary)', fontSize: 11, fontWeight: 400 }}>Array power density</div>
+            <div style={{ fontWeight: 500, fontSize: 14, color: 'var(--text-primary)', marginTop: 2 }}>
               {powerDensity} W/m²
             </div>
             <div style={{ fontSize: 11, color: 'var(--text-secondary)' }}>
@@ -120,12 +121,12 @@ export const RoofFacetCompassWidget: React.FC<RoofFacetCompassWidgetProps> = ({
           </div>
 
           <div>
-            <div style={{ color: 'var(--text-muted)', fontSize: 10.5, fontWeight: 600 }}>SPECIFIC ANNUAL YIELD</div>
-            <div style={{ fontWeight: 700, fontSize: 14, marginTop: 1, color: '#15803d' }}>
+            <div style={{ color: 'var(--text-secondary)', fontSize: 11, fontWeight: 400 }}>Specific annual yield</div>
+            <div style={{ fontWeight: 500, fontSize: 14, color: 'var(--color-slate-blue)', marginTop: 2 }}>
               {specificYield} kWh/kWp
             </div>
             <div style={{ fontSize: 11, color: 'var(--text-secondary)' }}>
-              {placement.estimated_annual_kwh.toLocaleString()} kWh facet output
+              {Math.round(placement.estimated_annual_kwh).toLocaleString()} kWh facet output
             </div>
           </div>
         </div>

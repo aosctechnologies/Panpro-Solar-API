@@ -82,8 +82,8 @@ export const QuoteReportPanel: React.FC<QuoteReportPanelProps> = ({
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
-      {/* Apple-Style Executive Metric KPI Grid */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: 14 }}>
+      {/* Executive Metric KPI Grid — Warm Korean Minimal Cards */}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: 14 }}>
         <AppleKpiCard
           label="Recommended System"
           value={`${placement.total_panels} Panels`}
@@ -93,7 +93,7 @@ export const QuoteReportPanel: React.FC<QuoteReportPanelProps> = ({
         />
         <AppleKpiCard
           label="Annual Production"
-          value={`${energy_yield.annual_production_kwh.toLocaleString()} kWh`}
+          value={`${Math.round(energy_yield.annual_production_kwh).toLocaleString()} kWh`}
           sub={`${energy_yield.bill_offset_pct}% Net Bill Offset`}
           pill="Zero Grid Import"
           pillType="success"
@@ -364,19 +364,66 @@ const AppleKpiCard: React.FC<{
   pill?: string;
   pillType?: 'info' | 'success' | 'warning';
 }> = ({ label, value, sub, pill, pillType = 'info' }) => (
-  <div className="card card-interactive" style={{ padding: '20px 22px', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
+  <div
+    className="card-warm card-warm-interactive"
+    style={{
+      padding: '16px 18px',
+      display: 'flex',
+      flexDirection: 'column',
+      justifyContent: 'space-between',
+      minHeight: 110,
+    }}
+  >
     <div>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
-        <span style={{ fontSize: 12, fontWeight: 400, color: 'var(--text-secondary)' }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, marginBottom: 8 }}>
+        <span
+          style={{
+            fontSize: 12,
+            fontWeight: 400,
+            color: 'var(--text-secondary)',
+            overflow: 'hidden',
+            textOverflow: 'ellipsis',
+            whiteSpace: 'nowrap',
+          }}
+        >
           {label}
         </span>
-        {pill && <span className={`badge badge-${pillType}`} style={{ fontSize: 11, padding: '3px 8px' }}>{pill}</span>}
+        {pill && (
+          <span
+            className={`badge badge-${pillType}`}
+            style={{ fontSize: 10.5, padding: '2px 8px', whiteSpace: 'nowrap', flexShrink: 0 }}
+          >
+            {pill}
+          </span>
+        )}
       </div>
-      <div className="tabular-nums" style={{ fontSize: 22, fontWeight: 500, color: 'var(--text-primary)', lineHeight: 1.3 }}>
+      <div
+        className="tabular-nums"
+        style={{
+          fontSize: 21,
+          fontWeight: 500,
+          color: 'var(--text-primary)',
+          lineHeight: 1.25,
+          whiteSpace: 'nowrap',
+          overflow: 'hidden',
+          textOverflow: 'ellipsis',
+        }}
+      >
         {value}
       </div>
     </div>
-    <div className="tabular-nums" style={{ fontSize: 12, color: 'var(--text-secondary)', marginTop: 8, lineHeight: 1.5 }}>
+    <div
+      className="tabular-nums"
+      style={{
+        fontSize: 11.5,
+        color: 'var(--text-secondary)',
+        marginTop: 6,
+        lineHeight: 1.4,
+        whiteSpace: 'nowrap',
+        overflow: 'hidden',
+        textOverflow: 'ellipsis',
+      }}
+    >
       {sub}
     </div>
   </div>

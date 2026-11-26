@@ -53,10 +53,16 @@
   --radius-md: 16px;
   --radius-lg: 20px;
   --radius-cards: 24px;
+  --radius-cards-inner: 18px;
   --radius-buttons: 16px;
   --radius-inputs: 16px;
   --radius-images: 20px;
   --radius-pill: 999px;
+
+  /* Warm Card Surfaces */
+  --bg-card-warm: #fcfbf9;
+  --bg-card-warm-subtle: rgba(247, 245, 240, 0.72);
+  --border-warm: rgba(61, 74, 92, 0.08);
 
   /* Soft Elevation — Barely visible shadow at 4% slate */
   --shadow-sm: 0 2px 8px rgba(61, 74, 92, 0.04);
@@ -189,6 +195,27 @@ textarea:focus-visible {
   border-color: rgba(61, 74, 92, 0.16);
   box-shadow: var(--shadow-md);
   transform: translateY(-2px);
+}
+
+/* Warm Nested Cards — For inner sub-cards, metrics, and nested containers */
+.card-warm {
+  background: var(--bg-card-warm);
+  border: 1px solid var(--border-warm);
+  border-radius: var(--radius-cards-inner, 18px);
+  box-shadow: 0 1px 4px rgba(61, 74, 92, 0.03);
+  padding: 16px 18px;
+  transition: transform 300ms ease-out, box-shadow 300ms ease-out, border-color 300ms ease-out;
+}
+
+.card-warm:hover {
+  box-shadow: 0 4px 12px rgba(61, 74, 92, 0.06);
+  border-color: rgba(61, 74, 92, 0.14);
+}
+
+.card-warm-interactive:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 6px 16px rgba(61, 74, 92, 0.07);
+  border-color: rgba(61, 74, 92, 0.16);
 }
 
 /* Pastel Segmented Control — Fully rounded capsule with soft bed */
@@ -332,14 +359,18 @@ textarea:focus {
 .badge {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 5px;
-  font-size: 12px;
+  font-size: 11.5px;
   font-weight: 500;
-  padding: 4px 12px;
+  padding: 3px 10px;
   border-radius: var(--radius-pill);
   background: var(--bg-slate-bed);
   color: var(--text-primary);
   border: none;
+  white-space: nowrap;
+  flex-shrink: 0;
+  line-height: 1.4;
 }
 
 .badge-warning {

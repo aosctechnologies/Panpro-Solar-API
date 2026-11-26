@@ -38,22 +38,22 @@ export const SiteElevationWidget: React.FC<SiteElevationWidgetProps> = ({
 
   return (
     <div className="card" style={{ padding: '18px 20px' }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 12 }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, marginBottom: 12, flexWrap: 'wrap' }}>
         <div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontWeight: 700, fontSize: 14 }}>
-            <Mountain size={16} color="var(--accent-primary)" />
+          <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontWeight: 500, fontSize: 14, color: 'var(--text-primary)' }}>
+            <Mountain size={16} color="var(--color-olive)" />
             <span>Site Elevation &amp; Obstacle Profile</span>
           </div>
           <p style={{ margin: '2px 0 0', fontSize: 12, color: 'var(--text-secondary)' }}>
             Cross-section showing target building roof vs. {surrounding_buildings_count} surrounding obstacles
           </p>
         </div>
-        <div style={{ display: 'flex', gap: 6 }}>
-          <span className="badge badge-warning" style={{ fontSize: 11 }}>
+        <div style={{ display: 'flex', gap: 6, flexShrink: 0 }}>
+          <span className="badge badge-warning" style={{ fontSize: 10.5, padding: '3px 9px', whiteSpace: 'nowrap', flexShrink: 0 }}>
             <ShieldAlert size={11} />
             {shadingLossPct}% Shading Loss
           </span>
-          <span className="badge badge-info" style={{ fontSize: 11 }}>
+          <span className="badge badge-info" style={{ fontSize: 10.5, padding: '3px 9px', whiteSpace: 'nowrap', flexShrink: 0 }}>
             {(solarAccessPct * 100).toFixed(1)}% Solar Access
           </span>
         </div>
@@ -185,43 +185,42 @@ export const SiteElevationWidget: React.FC<SiteElevationWidgetProps> = ({
         </text>
       </svg>
 
-      {/* Metric Badges Grid */}
+      {/* Warm Metric Sub-Card Grid */}
       <div
+        className="card-warm tabular-nums"
         style={{
           display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))',
-          gap: 10,
+          gridTemplateColumns: 'repeat(auto-fit, minmax(110px, 1fr))',
+          gap: 12,
           marginTop: 14,
-          paddingTop: 12,
-          borderTop: '1px solid var(--border-subtle)',
+          padding: '12px 16px',
           fontSize: 12,
         }}
-        className="tabular-nums"
       >
         <div>
-          <div style={{ color: 'var(--text-muted)', fontSize: 10.5, fontWeight: 600 }}>EAVES HEIGHT</div>
-          <div style={{ fontWeight: 700, fontSize: 14, marginTop: 1 }}>{target_eaves_height_m} m</div>
+          <div style={{ color: 'var(--text-secondary)', fontSize: 11, fontWeight: 400 }}>Eaves height</div>
+          <div style={{ fontWeight: 500, fontSize: 14, color: 'var(--text-primary)', marginTop: 2 }}>{target_eaves_height_m} m</div>
         </div>
         <div>
-          <div style={{ color: 'var(--text-muted)', fontSize: 10.5, fontWeight: 600 }}>ROOF PEAK</div>
-          <div style={{ fontWeight: 700, fontSize: 14, marginTop: 1 }}>{target_roof_peak_m} m</div>
+          <div style={{ color: 'var(--text-secondary)', fontSize: 11, fontWeight: 400 }}>Roof peak</div>
+          <div style={{ fontWeight: 500, fontSize: 14, color: 'var(--text-primary)', marginTop: 2 }}>{target_roof_peak_m} m</div>
         </div>
         <div>
-          <div style={{ color: 'var(--text-muted)', fontSize: 10.5, fontWeight: 600 }}>NEIGHBOR OBSTACLES</div>
-          <div style={{ fontWeight: 700, fontSize: 14, marginTop: 1, display: 'flex', alignItems: 'center', gap: 4 }}>
-            <Building2 size={13} color="var(--text-secondary)" />
+          <div style={{ color: 'var(--text-secondary)', fontSize: 11, fontWeight: 400 }}>Neighbor obstacles</div>
+          <div style={{ fontWeight: 500, fontSize: 14, color: 'var(--text-primary)', marginTop: 2, display: 'flex', alignItems: 'center', gap: 4 }}>
+            <Building2 size={13} color="var(--color-olive)" />
             {surrounding_buildings_count} buildings
           </div>
         </div>
         <div>
-          <div style={{ color: 'var(--text-muted)', fontSize: 10.5, fontWeight: 600 }}>MAX OBSTACLE HEIGHT</div>
-          <div style={{ fontWeight: 700, fontSize: 14, marginTop: 1, color: '#dc2626' }}>{max_neighbor_height_m} m</div>
+          <div style={{ color: 'var(--text-secondary)', fontSize: 11, fontWeight: 400 }}>Max obstacle height</div>
+          <div style={{ fontWeight: 500, fontSize: 14, marginTop: 2, color: 'var(--color-slate-blue)' }}>{max_neighbor_height_m} m</div>
         </div>
         <div>
-          <div style={{ color: 'var(--text-muted)', fontSize: 10.5, fontWeight: 600 }}>TREE OBSTACLES</div>
-          <div style={{ fontWeight: 700, fontSize: 14, marginTop: 1, display: 'flex', alignItems: 'center', gap: 4 }}>
-            <Trees size={13} color="var(--accent-green)" />
-            {surrounding_trees_count} trees (max {max_tree_height_m}m)
+          <div style={{ color: 'var(--text-secondary)', fontSize: 11, fontWeight: 400 }}>Tree obstacles</div>
+          <div style={{ fontWeight: 500, fontSize: 14, color: 'var(--text-primary)', marginTop: 2, display: 'flex', alignItems: 'center', gap: 4 }}>
+            <Trees size={13} color="var(--color-sage)" />
+            {surrounding_trees_count} trees {max_tree_height_m > 0 ? `(max ${max_tree_height_m}m)` : ''}
           </div>
         </div>
       </div>
