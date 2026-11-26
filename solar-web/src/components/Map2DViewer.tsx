@@ -1,25 +1,18 @@
 import React, { useEffect, useRef, useState } from 'react';
 import maplibregl from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
-import { Flame, Layers, RotateCcw } from 'lucide-react';
 import type { QuoteResponseData } from '../types/solar';
+import { Map2DToolbar, type LayerKey } from './Map2DToolbar';
 
 interface Map2DViewerProps {
   data: QuoteResponseData;
   height?: number | string;
   selectedPanelId?: string | null;
   onSelectPanel?: (panelId: string | null) => void;
+  onAddExclusion?: (polygon: [number, number][]) => void;
+  exclusions?: [number, number][][];
+  onClearExclusions?: () => void;
 }
-
-type LayerKey = 'buildings' | 'trees' | 'roof_facets' | 'usable_area' | 'panels';
-
-const LAYER_LABELS: Record<LayerKey, { label: string; color: string }> = {
-  buildings: { label: 'Buildings (3D)', color: '#64748b' },
-  trees: { label: 'Trees', color: '#16a34a' },
-  roof_facets: { label: 'Roof Facet', color: '#f59e0b' },
-  usable_area: { label: 'Usable Area', color: '#0ea5e9' },
-  panels: { label: 'Solar Panels', color: '#eab308' },
-};
 
 function collectBounds(data: QuoteResponseData): maplibregl.LngLatBounds | null {
   const bounds = new maplibregl.LngLatBounds();
@@ -45,9 +38,16 @@ export const Map2DViewer: React.FC<Map2DViewerProps> = ({
   height = 460,
   selectedPanelId: _selectedPanelId,
   onSelectPanel,
+  onAddExclusion,
+  exclusions = [],
+  onClearExclusions,
 }) => {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
+  const [drawingKeepOut, setDrawingKeepOut] = useState(false);
+  const [keepOutPts, setKeepOutPts] = useState<[number, number][]>([]);
+  const drawingRef = useRef(false);
+  drawingRef.current = drawingKeepOut;
 
   const [visible, setVisible] = useState<Record<LayerKey, boolean>>({
     buildings: true,
@@ -171,6 +171,29 @@ export const Map2DViewer: React.FC<Map2DViewerProps> = ({
         },
       });
 
+      // 7. Exclusions / Keep-Out Layer
+      map.addSource('src-exclusions', {
+        type: 'geojson',
+        data: { type: 'FeatureCollection', features: [] },
+      });
+      map.addLayer({
+        id: 'layer-exclusions',
+        type: 'fill',
+        source: 'src-exclusions',
+        paint: {
+          'fill-color': '#ef4444',
+          'fill-opacity': 0.38,
+          'fill-outline-color': '#b91c1c',
+        },
+      });
+
+      // Keep-Out Map Click Handler
+      map.on('click', (ev) => {
+        if (drawingRef.current) {
+          setKeepOutPts((prev) => [...prev, [ev.lngLat.lng, ev.lngLat.lat]]);
+        }
+      });
+
       // Fit bounds
       const bounds = collectBounds(data);
       if (bounds) {
@@ -263,135 +286,69 @@ export const Map2DViewer: React.FC<Map2DViewerProps> = ({
     }
   }
 
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !map.isStyleLoaded()) return;
+    const src = map.getSource('src-exclusions') as maplibregl.GeoJSONSource | undefined;
+    if (!src) return;
+
+    const features: unknown[] = [];
+    for (const ex of exclusions) {
+      if (ex.length >= 3) {
+        features.push({
+          type: 'Feature',
+          geometry: { type: 'Polygon', coordinates: [[...ex, ex[0]]] },
+          properties: { role: 'exclusion' },
+        });
+      }
+    }
+    if (keepOutPts.length >= 3) {
+      features.push({
+        type: 'Feature',
+        geometry: { type: 'Polygon', coordinates: [[...keepOutPts, keepOutPts[0]]] },
+        properties: { role: 'drawing' },
+      });
+    }
+    src.setData({ type: 'FeatureCollection', features: features as never });
+  }, [exclusions, keepOutPts]);
+
+  function handleFinishKeepOut() {
+    if (keepOutPts.length >= 3) {
+      onAddExclusion?.(keepOutPts);
+    }
+    setKeepOutPts([]);
+    setDrawingKeepOut(false);
+  }
+
+  function handleCancelKeepOut() {
+    setKeepOutPts([]);
+    setDrawingKeepOut(false);
+  }
+
   return (
     <div style={{ position: 'relative', width: '100%', height }}>
       <div ref={containerRef} style={{ width: '100%', height: '100%' }} />
 
       {/* Layer Toggles & View Controls Header */}
-      <div
-        style={{
-          position: 'absolute',
-          top: 12,
-          left: 12,
-          display: 'flex',
-          flexWrap: 'wrap',
-          alignItems: 'center',
-          gap: 6,
-          background: 'rgba(250, 249, 247, 0.94)',
-          backdropFilter: 'blur(12px)',
-          padding: '6px 12px',
-          borderRadius: 'var(--radius-pill)',
-          border: '1px solid var(--border-subtle)',
-          boxShadow: 'var(--shadow-sm)',
-          zIndex: 10,
-          maxWidth: 'calc(100% - 70px)',
+      <Map2DToolbar
+        visible={visible}
+        onToggleLayer={toggleLayer}
+        colorMode={colorMode}
+        onToggleColorMode={() => setColorMode((m) => (m === 'heatmap' ? 'uniform' : 'heatmap'))}
+        pitch3D={pitch3D}
+        onTogglePitch={togglePitch}
+        onResetCamera={resetCamera}
+        drawingKeepOut={drawingKeepOut}
+        keepOutPtsCount={keepOutPts.length}
+        onStartKeepOut={() => {
+          setDrawingKeepOut(true);
+          setKeepOutPts([]);
         }}
-      >
-        {(Object.keys(LAYER_LABELS) as LayerKey[]).map((key) => (
-          <button
-            key={key}
-            type="button"
-            onClick={() => toggleLayer(key)}
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: 5,
-              border: 'none',
-              borderRadius: 'var(--radius-pill)',
-              padding: '4px 10px',
-              fontSize: 12,
-              fontWeight: 400,
-              cursor: 'pointer',
-              background: visible[key] ? '#ffffff' : 'rgba(61, 74, 92, 0.08)',
-              color: 'var(--text-primary)',
-              opacity: visible[key] ? 1 : 0.6,
-              boxShadow: visible[key] ? '0 1px 4px rgba(61, 74, 92, 0.06)' : 'none',
-              transition: 'all 300ms ease',
-            }}
-          >
-            <span
-              style={{
-                width: 8,
-                height: 8,
-                borderRadius: '50%',
-                background: LAYER_LABELS[key].color,
-              }}
-            />
-            {LAYER_LABELS[key].label}
-          </button>
-        ))}
-
-        <div style={{ width: 1, height: 16, background: 'var(--border-subtle)', margin: '0 4px' }} />
-
-        {/* Heatmap Toggle */}
-        <button
-          type="button"
-          onClick={() => setColorMode((m) => (m === 'heatmap' ? 'uniform' : 'heatmap'))}
-          style={{
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: 4,
-            border: '1px solid var(--border-subtle)',
-            borderRadius: 6,
-            padding: '3px 8px',
-            fontSize: 11,
-            fontWeight: 600,
-            cursor: 'pointer',
-            background: colorMode === 'heatmap' ? '#fef3c7' : '#ffffff',
-            color: colorMode === 'heatmap' ? '#92400e' : 'var(--text-secondary)',
-          }}
-          title="Toggle solar irradiance heatmap color ramp on panels"
-        >
-          <Flame size={12} color={colorMode === 'heatmap' ? '#d97706' : '#64748b'} />
-          Heatmap
-        </button>
-
-        {/* 3D Tilt Toggle */}
-        <button
-          type="button"
-          onClick={togglePitch}
-          style={{
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: 4,
-            border: '1px solid var(--border-subtle)',
-            borderRadius: 6,
-            padding: '3px 8px',
-            fontSize: 11,
-            fontWeight: 600,
-            cursor: 'pointer',
-            background: pitch3D ? '#e0f2fe' : '#ffffff',
-            color: pitch3D ? '#0369a1' : 'var(--text-secondary)',
-          }}
-          title="Toggle 3D isometric tilt vs 2D top-down view"
-        >
-          <Layers size={12} />
-          {pitch3D ? '3D Tilt' : '2D Flat'}
-        </button>
-
-        {/* Camera Reset */}
-        <button
-          type="button"
-          onClick={resetCamera}
-          style={{
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: 4,
-            border: '1px solid var(--border-subtle)',
-            borderRadius: 6,
-            padding: '3px 8px',
-            fontSize: 11,
-            fontWeight: 600,
-            cursor: 'pointer',
-            background: '#ffffff',
-            color: 'var(--text-secondary)',
-          }}
-          title="Reset camera to site bounds"
-        >
-          <RotateCcw size={12} />
-          Reset
-        </button>
-      </div>
+        onFinishKeepOut={handleFinishKeepOut}
+        onCancelKeepOut={handleCancelKeepOut}
+        exclusionsCount={exclusions.length}
+        onClearExclusions={onClearExclusions}
+      />
 
       {/* Solar Heatmap Legend (Bottom Right) */}
       {colorMode === 'heatmap' && (

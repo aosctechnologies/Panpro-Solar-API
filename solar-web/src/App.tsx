@@ -24,6 +24,7 @@ export const App: React.FC = () => {
   const [glbBuffer, setGlbBuffer] = useState<ArrayBuffer | null>(null);
   const [lastReq, setLastReq] = useState<QuoteRequest | null>(null);
   const [selectedPanelId, setSelectedPanelId] = useState<string | null>(null);
+  const [exclusions, setExclusions] = useState<[number, number][][]>([]);
   const abortRef = useRef<AbortController | null>(null);
 
   async function runAnalysis(req: QuoteRequest) {
@@ -66,6 +67,25 @@ export const App: React.FC = () => {
       grid_phase: phase,
     };
     runAnalysis(updatedReq);
+  }
+
+  function handleAddExclusion(poly: [number, number][]) {
+    const updated = [...exclusions, poly];
+    setExclusions(updated);
+    if (lastReq) {
+      runAnalysis({
+        ...lastReq,
+        exclusion_polygons: updated,
+      });
+    }
+  }
+
+  function handleClearExclusions() {
+    setExclusions([]);
+    if (lastReq) {
+      const { exclusion_polygons: _, ...rest } = lastReq;
+      runAnalysis(rest as QuoteRequest);
+    }
   }
 
   function handlePrint() {
@@ -253,6 +273,9 @@ export const App: React.FC = () => {
                     height={460}
                     selectedPanelId={selectedPanelId}
                     onSelectPanel={setSelectedPanelId}
+                    onAddExclusion={handleAddExclusion}
+                    exclusions={exclusions}
+                    onClearExclusions={handleClearExclusions}
                   />
                 )}
 
@@ -268,6 +291,9 @@ export const App: React.FC = () => {
                         height="100%"
                         selectedPanelId={selectedPanelId}
                         onSelectPanel={setSelectedPanelId}
+                        onAddExclusion={handleAddExclusion}
+                        exclusions={exclusions}
+                        onClearExclusions={handleClearExclusions}
                       />
                     </div>
                     <div style={{ height: '100%' }}>

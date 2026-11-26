@@ -76,6 +76,10 @@ class AnalyzeRequest(BaseModel):
     min_solar_access: float = Field(default=0.70, ge=0.1, le=1.0)
     system_losses: float = Field(default=0.14, ge=0.0, le=0.5)
     grid_resolution_m: float = Field(default=0.5, ge=0.25, le=2.0)
+    exclusion_polygons: list[list[list[float]]] = Field(
+        default_factory=list,
+        description="Optional user-defined keep-out polygons in WGS84 coordinates [[[lon, lat], ...], ...]",
+    )
 
     @model_validator(mode="after")
     def validate_location_input(self) -> AnalyzeRequest:

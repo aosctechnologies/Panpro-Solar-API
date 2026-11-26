@@ -55,6 +55,7 @@ export interface QuoteRequest {
   include_battery: boolean;
   battery_kwh: number;
   incentive_amount: number;
+  exclusion_polygons?: [number, number][][];
 }
 
 export interface BuildingHeightSummary {
