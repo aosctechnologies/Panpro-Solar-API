@@ -1,0 +1,50 @@
+# Dependencies
+node_modules/
+.pnp
+.pnp.js
+
+# Python Virtual Environments & Caches
+.venv/
+venv/
+ENV/
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+
+# Testing & Linters
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+coverage/
+.nyc_output/
+
+# Builds & Outputs
+dist/
+build/
+*.egg-info/
+
+# Environment & Secrets
+.env
+.env*.local
+*.local
+
+# Editor & OS files
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+.vscode/
+.idea/
+
+# Uploads & Temp Data
+solar-api/data/uploads/
+*.tmp
+*.log
+
+# Sub-projects / external reference repositories
+Helios/
+
+# Agents governance
+.agents/
