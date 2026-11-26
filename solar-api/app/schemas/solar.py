@@ -161,6 +161,8 @@ class AddressSuggestion(BaseModel):
     display_name: str
     lat: float
     lon: float
+    postcode: str | None = None
+    state: str | None = None
 
 
 class QuoteRequest(AnalyzeRequest):
@@ -173,6 +175,21 @@ class QuoteRequest(AnalyzeRequest):
     )
     electricity_rate: float = Field(default=0.22, gt=0.0, description="Import tariff per kWh")
     feed_in_tariff: float = Field(default=0.08, ge=0.0, description="Export feed-in rate per kWh")
+    daily_supply_charge: float | None = Field(
+        default=None,
+        ge=0.0,
+        description="Optional fixed daily supply charge for tariff attribution",
+    )
+    tariff_plan_id: str | None = Field(
+        default=None,
+        max_length=120,
+        description="Optional live utility tariff plan ID applied",
+    )
+    tariff_source: str | None = Field(
+        default=None,
+        max_length=120,
+        description="Optional live tariff source/retailer label",
+    )
     currency: str = Field(default="USD", min_length=3, max_length=5)
     roof_material: Literal["tile", "metal", "shingle", "flat_concrete"] | None = None
     grid_phase: Literal["single", "three"] = "single"

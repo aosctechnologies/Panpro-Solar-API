@@ -5,11 +5,12 @@ from __future__ import annotations
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
+from mangum import Mangum
 
 from app.api.routes import router
+from app.api.tariff_routes import router as tariff_router
 from app.core.config import get_settings
 from app.schemas.solar import ApiError, ApiResponse
-from mangum import Mangum
 
 settings = get_settings()
 
@@ -61,6 +62,7 @@ async def http_exception_handler(_request: Request, exc: HTTPException) -> JSONR
 
 
 app.include_router(router)
+app.include_router(tariff_router)
 
 # AWS Lambda ASGI handler
 handler = Mangum(app, lifespan="off")

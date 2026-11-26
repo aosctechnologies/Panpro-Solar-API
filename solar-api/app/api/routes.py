@@ -341,7 +341,13 @@ async def address_autocomplete(
         limit=limit,
     )
     suggestions = [
-        AddressSuggestion(display_name=m.display_name, lat=m.lat, lon=m.lon)
+        AddressSuggestion(
+            display_name=m.display_name,
+            lat=m.lat,
+            lon=m.lon,
+            postcode=m.postcode,
+            state=m.state,
+        )
         for m in matches
     ]
     return ApiResponse(success=True, data=suggestions)

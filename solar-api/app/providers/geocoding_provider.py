@@ -3,10 +3,24 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from typing import Any
 
 import httpx
 
 from app.core.config import get_settings
+
+_BUILDING_NAME_KEYS = (
+    "name",
+    "building",
+    "amenity",
+    "leisure",
+    "shop",
+    "office",
+    "tourism",
+    "college",
+    "university",
+    "hotel",
+)
 
 
 class GeocodingError(ValueError):
@@ -15,12 +29,36 @@ class GeocodingError(ValueError):
 
 @dataclass(frozen=True, slots=True)
 class GeocodedLocation:
-    """Resolved latitude, longitude, normalized display name, and optional building name."""
+    """Resolved latitude, longitude, display name, building name, postcode, and state."""
 
     lat: float
     lon: float
     display_name: str
     building_name: str | None = None
+    postcode: str | None = None
+    state: str | None = None
+
+
+def _extract_location_details(
+    item: dict[str, Any],
+) -> tuple[str | None, str | None, str | None]:
+    """Extract (building_name, postcode, state) from a Nominatim JSON payload."""
+    raw_addr = item.get("address")
+    addr: dict[str, Any] = raw_addr if isinstance(raw_addr, dict) else {}
+
+    building_name: str | None = None
+    for key in _BUILDING_NAME_KEYS:
+        val = item.get(key) or addr.get(key)
+        if isinstance(val, str) and val.strip() and val.lower() != "yes":
+            building_name = val.strip()
+            break
+
+    raw_pc = addr.get("postcode")
+    postcode = raw_pc.strip() if isinstance(raw_pc, str) and raw_pc.strip() else None
+
+    raw_state = addr.get("state") or addr.get("ISO3166-2-lvl4")
+    state = raw_state.strip() if isinstance(raw_state, str) and raw_state.strip() else None
+    return building_name, postcode, state
 
 
 async def geocode_address(address: str) -> GeocodedLocation:
@@ -48,12 +86,12 @@ async def geocode_address(address: str) -> GeocodedLocation:
             if tail not in candidates:
                 candidates.append(tail)
 
-    results: list[dict[str, object]] = []
+    results: list[dict[str, Any]] = []
     async with httpx.AsyncClient(timeout=settings.http_timeout_seconds) as client:
         for query in candidates:
             resp = await client.get(
                 settings.nominatim_url,
-                params={"q": query, "format": "jsonv2", "limit": 1},
+                params={"q": query, "format": "jsonv2", "addressdetails": 1, "limit": 1},
                 headers=headers,
             )
             resp.raise_for_status()
@@ -66,24 +104,20 @@ async def geocode_address(address: str) -> GeocodedLocation:
         raise GeocodingError(f"Could not geocode address: '{cleaned}'.")
 
     top = results[0]
-    top_addr = top.get("address") if isinstance(top.get("address"), dict) else {}
-    bldg_name: str | None = None
-    for k in ("name", "building", "amenity", "leisure", "shop", "office", "tourism", "college", "university", "hotel"):
-        v = top.get(k) or top_addr.get(k)
-        if isinstance(v, str) and v.strip() and v.lower() != "yes":
-            bldg_name = v.strip()
-            break
+    bldg_name, postcode, state = _extract_location_details(top)
 
     return GeocodedLocation(
         lat=float(str(top["lat"])),
         lon=float(str(top["lon"])),
         display_name=str(top.get("display_name", cleaned)),
         building_name=bldg_name,
+        postcode=postcode,
+        state=state,
     )
 
 
 async def reverse_geocode(lat: float, lon: float) -> GeocodedLocation:
-    """Reverse geocode (lat, lon) via Nominatim to retrieve street address and building/venue name."""
+    """Reverse geocode (lat, lon) via Nominatim to retrieve address, building name, and postcode."""
     settings = get_settings()
     headers = {"User-Agent": "solar-api/0.1.0 (solar-analysis-service)"}
     params: dict[str, str | float] = {
@@ -103,26 +137,52 @@ async def reverse_geocode(lat: float, lon: float) -> GeocodedLocation:
             lat=lat,
             lon=lon,
             display_name=f"{lat:.5f}, {lon:.5f}",
-            building_name=None,
         )
 
     display_name = str(data.get("display_name", f"{lat:.5f}, {lon:.5f}"))
-    addr = data.get("address") if isinstance(data.get("address"), dict) else {}
-
-    # Extract building / amenity / POI name
-    building_name: str | None = None
-    for key in ("name", "building", "amenity", "leisure", "shop", "office", "tourism", "college", "university", "hotel"):
-        val = data.get(key) or addr.get(key)
-        if isinstance(val, str) and val.strip() and val.lower() != "yes":
-            building_name = val.strip()
-            break
+    payload = data if isinstance(data, dict) else {}
+    building_name, postcode, state = _extract_location_details(payload)
 
     return GeocodedLocation(
         lat=lat,
         lon=lon,
         display_name=display_name,
         building_name=building_name,
+        postcode=postcode,
+        state=state,
     )
+
+
+async def resolve_au_postcode(state: str, city: str | None = None) -> str | None:
+    """Resolve an Australian state + optional city/suburb/region to a 4-digit postcode."""
+    parts = [p.strip() for p in (city, state, "Australia") if p and p.strip()]
+    if len(parts) < 2:
+        return None
+    settings = get_settings()
+    headers = {"User-Agent": "solar-api/0.1.0 (solar-analysis-service)"}
+    params: dict[str, str | int] = {
+        "q": ", ".join(parts),
+        "format": "jsonv2",
+        "addressdetails": 1,
+        "countrycodes": "au",
+        "limit": 3,
+    }
+    try:
+        async with httpx.AsyncClient(timeout=min(settings.http_timeout_seconds, 6.0)) as client:
+            resp = await client.get(settings.nominatim_url, params=params, headers=headers)
+            resp.raise_for_status()
+            data = resp.json()
+    except Exception:
+        return None
+
+    if not isinstance(data, list):
+        return None
+    for item in data:
+        if isinstance(item, dict):
+            _, postcode, _ = _extract_location_details(item)
+            if postcode and postcode.isdigit() and len(postcode) == 4:
+                return postcode
+    return None
 
 
 async def autocomplete_address(
@@ -183,11 +243,15 @@ async def autocomplete_address(
         if city_l and city_l not in disp_l and city_l not in addr_text:
             continue
 
+        bldg_name, postcode, res_state = _extract_location_details(item)
         filtered.append(
             GeocodedLocation(
                 lat=float(str(item["lat"])),
                 lon=float(str(item["lon"])),
                 display_name=disp,
+                building_name=bldg_name,
+                postcode=postcode,
+                state=res_state,
             )
         )
         if len(filtered) >= max(1, min(limit, 10)):

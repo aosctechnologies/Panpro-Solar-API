@@ -1,9 +1,12 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Country, State, City } from 'country-state-city';
-import { MapPin, Upload, SlidersHorizontal, Play, CheckCircle2, Search } from 'lucide-react';
+import { MapPin, SlidersHorizontal, Play, Search } from 'lucide-react';
 import type { AddressSuggestion, GridPhase, QuoteRequest, RoofMaterial } from '../types/solar';
-import { fetchAddressSuggestions, uploadDsmGeoTiff } from '../api/solarClient';
+import { fetchAddressSuggestions } from '../api/solarClient';
 import { CurrencySelect } from './CurrencySelect';
+import { AuTariffControl, type AppliedTariffSelection } from './AuTariffControl';
+import { DsmUploadCard } from './DsmUploadCard';
+import { inputStyle, labelStyle } from '../styles/formStyles';
 
 interface SiteInputPanelProps {
   loading: boolean;
@@ -39,7 +42,12 @@ export const SiteInputPanel: React.FC<SiteInputPanelProps> = ({ loading, onSubmi
 
   // Full address + autocomplete suggestions
   const [address, setAddress] = useState('');
-  const [selectedCoords, setSelectedCoords] = useState<{ lat: number; lon: number } | null>(null);
+  const [selectedCoords, setSelectedCoords] = useState<{
+    lat: number;
+    lon: number;
+    postcode?: string | null;
+    state?: string | null;
+  } | null>(null);
   const [suggestions, setSuggestions] = useState<AddressSuggestion[]>([]);
   const [searchingAddr, setSearchingAddr] = useState(false);
   const [showSuggestions, setShowSuggestions] = useState(false);
@@ -51,15 +59,18 @@ export const SiteInputPanel: React.FC<SiteInputPanelProps> = ({ loading, onSubmi
 
   // Optional DSM upload
   const [dsmId, setDsmId] = useState<string | undefined>(undefined);
-  const [dsmName, setDsmName] = useState<string | null>(null);
   const [uploadingDsm, setUploadingDsm] = useState(false);
-  const [uploadError, setUploadError] = useState<string | null>(null);
 
   // Quotation & engineering parameters
   const [showAdvanced, setShowAdvanced] = useState(true);
   const [monthlyKwh, setMonthlyKwh] = useState('550');
   const [electricityRate, setElectricityRate] = useState('0.28');
   const [feedInTariff, setFeedInTariff] = useState('0.07');
+  const [tariffMeta, setTariffMeta] = useState<{
+    planId: string;
+    sourceLabel: string;
+    dailySupplyCharge?: number;
+  } | null>(null);
   const [currency, setCurrency] = useState('AUD');
   const [roofMaterial, setRoofMaterial] = useState<RoofMaterial>('tile');
   const [gridPhase, setGridPhase] = useState<GridPhase>('single');
@@ -127,27 +138,19 @@ export const SiteInputPanel: React.FC<SiteInputPanelProps> = ({ loading, onSubmi
   function handlePickSuggestion(s: AddressSuggestion) {
     suppressNextFetchRef.current = true;
     setAddress(s.display_name);
-    setSelectedCoords({ lat: s.lat, lon: s.lon });
+    setSelectedCoords({ lat: s.lat, lon: s.lon, postcode: s.postcode, state: s.state });
     setSuggestions([]);
     setShowSuggestions(false);
   }
 
-  async function handleDsmChange(e: React.ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    setUploadingDsm(true);
-    setUploadError(null);
-    try {
-      const res = await uploadDsmGeoTiff(file);
-      setDsmId(res.raster_id);
-      setDsmName(res.filename);
-    } catch (err) {
-      setUploadError(err instanceof Error ? err.message : 'Failed to upload GeoTIFF');
-      setDsmId(undefined);
-      setDsmName(null);
-    } finally {
-      setUploadingDsm(false);
-    }
+  function handleApplyTariff(sel: AppliedTariffSelection) {
+    setElectricityRate(sel.electricityRate);
+    setFeedInTariff(sel.feedInTariff);
+    setTariffMeta({
+      planId: sel.planId,
+      sourceLabel: sel.sourceLabel,
+      dailySupplyCharge: sel.dailySupplyCharge,
+    });
   }
 
   function buildFullAddress(): string {
@@ -187,6 +190,9 @@ export const SiteInputPanel: React.FC<SiteInputPanelProps> = ({ loading, onSubmi
       monthly_consumption_kwh: monthlyKwh ? Number(monthlyKwh) : undefined,
       electricity_rate: Number(electricityRate) || 0.22,
       feed_in_tariff: Number(feedInTariff) || 0.08,
+      daily_supply_charge: tariffMeta?.dailySupplyCharge,
+      tariff_plan_id: tariffMeta?.planId,
+      tariff_source: tariffMeta?.sourceLabel,
       currency: currency.trim() || 'USD',
       roof_material: roofMaterial,
       grid_phase: gridPhase,
@@ -431,46 +437,7 @@ export const SiteInputPanel: React.FC<SiteInputPanelProps> = ({ loading, onSubmi
       )}
 
       {/* Optional DSM GeoTIFF Upload */}
-      <div
-        style={{
-          padding: 10,
-          borderRadius: 'var(--radius-sm)',
-          border: '1px dashed var(--border-strong)',
-          background: 'var(--bg-app)',
-        }}
-      >
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-          <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-secondary)' }}>
-            LiDAR / DSM GeoTIFF (Optional)
-          </span>
-          <label
-            htmlFor="dsm-upload"
-            className="btn"
-            style={{ padding: '4px 10px', fontSize: 12 }}
-          >
-            <Upload size={13} />
-            {uploadingDsm ? 'Uploading...' : 'Upload .tif'}
-          </label>
-          <input
-            id="dsm-upload"
-            type="file"
-            accept=".tif,.tiff"
-            onChange={handleDsmChange}
-            style={{ display: 'none' }}
-          />
-        </div>
-        {dsmName && (
-          <div style={{ marginTop: 6, fontSize: 11, color: 'var(--accent-green)', display: 'flex', alignItems: 'center', gap: 4 }}>
-            <CheckCircle2 size={13} />
-            Using DSM: {dsmName}
-          </div>
-        )}
-        {uploadError && (
-          <div style={{ marginTop: 6, fontSize: 11, color: 'var(--accent-red)' }}>
-            {uploadError}
-          </div>
-        )}
-      </div>
+      <DsmUploadCard onDsmReady={setDsmId} onUploadingChange={setUploadingDsm} />
 
       {/* Collapsible Quotation & Engineering Parameters */}
       <div>
@@ -510,13 +477,54 @@ export const SiteInputPanel: React.FC<SiteInputPanelProps> = ({ loading, onSubmi
               <label htmlFor="q-cur" style={labelStyle}>Currency</label>
               <CurrencySelect id="q-cur" value={currency} onChange={setCurrency} />
             </div>
+            <AuTariffControl
+              active={
+                mode === 'address'
+                  ? countryCode === 'AU'
+                  : Number(lat) >= -45 && Number(lat) <= -8 && Number(lon) >= 110 && Number(lon) <= 156
+              }
+              state={
+                mode === 'address'
+                  ? selectedState?.isoCode || selectedState?.name || selectedCoords?.state || undefined
+                  : undefined
+              }
+              city={mode === 'address' ? cityName || undefined : undefined}
+              postcode={mode === 'address' ? selectedCoords?.postcode : undefined}
+              lat={mode === 'coords' ? Number(lat) : selectedCoords?.lat}
+              lon={mode === 'coords' ? Number(lon) : selectedCoords?.lon}
+              onApplyTariff={handleApplyTariff}
+              inputStyle={inputStyle}
+              labelStyle={labelStyle}
+            />
             <div>
               <label htmlFor="q-rate" style={labelStyle}>Import Rate (/kWh)</label>
-              <input id="q-rate" type="number" step="0.01" min={0.01} value={electricityRate} onChange={(e) => setElectricityRate(e.target.value)} style={inputStyle} />
+              <input
+                id="q-rate"
+                type="number"
+                step="0.0001"
+                min={0.01}
+                value={electricityRate}
+                onChange={(e) => {
+                  setElectricityRate(e.target.value);
+                  setTariffMeta(null);
+                }}
+                style={inputStyle}
+              />
             </div>
             <div>
               <label htmlFor="q-fit" style={labelStyle}>Feed-in Rate (/kWh)</label>
-              <input id="q-fit" type="number" step="0.01" min={0} value={feedInTariff} onChange={(e) => setFeedInTariff(e.target.value)} style={inputStyle} />
+              <input
+                id="q-fit"
+                type="number"
+                step="0.0001"
+                min={0}
+                value={feedInTariff}
+                onChange={(e) => {
+                  setFeedInTariff(e.target.value);
+                  setTariffMeta(null);
+                }}
+                style={inputStyle}
+              />
             </div>
             <div>
               <label htmlFor="q-roof" style={labelStyle}>Roof Material</label>
@@ -582,27 +590,4 @@ export const SiteInputPanel: React.FC<SiteInputPanelProps> = ({ loading, onSubmi
       </button>
     </form>
   );
-};
-
-const labelStyle: React.CSSProperties = {
-  display: 'block',
-  fontSize: 12,
-  fontWeight: 400,
-  color: 'var(--text-secondary)',
-  marginBottom: 4,
-};
-
-const inputStyle: React.CSSProperties = {
-  width: '100%',
-  height: 42,
-  padding: '0 14px',
-  boxSizing: 'border-box',
-  borderRadius: 'var(--radius-inputs)',
-  border: '1px solid var(--border-input)',
-  background: 'var(--bg-surface)',
-  color: 'var(--text-primary)',
-  fontSize: 13.5,
-  fontWeight: 400,
-  outline: 'none',
-  transition: 'border-color 300ms ease, box-shadow 300ms ease',
 };

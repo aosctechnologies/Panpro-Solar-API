@@ -42,6 +42,19 @@ def build_quote(
         roof_mat = "tile"
         assumptions.append("roof_material not provided; defaulted to 'tile' racking.")
 
+    if req.tariff_plan_id or req.tariff_source:
+        label = " / ".join(p for p in (req.tariff_source, req.tariff_plan_id) if p)
+        supply_note = (
+            f", supply {req.daily_supply_charge:.4f}/day"
+            if req.daily_supply_charge is not None
+            else ""
+        )
+        assumptions.append(
+            f"Live utility tariff applied ({label}): "
+            f"{req.electricity_rate:.4f} {req.currency.upper()}/kWh import, "
+            f"{req.feed_in_tariff:.4f} {req.currency.upper()}/kWh feed-in{supply_note}."
+        )
+
     # Monthly production aggregated across all facets with placed panels
     monthly_totals = [0.0] * 12
     for f in roof_facets:
