@@ -12,7 +12,6 @@ from app.providers.dsm_provider import (
     LocalElevationGrid,
     load_elevation_grid,
 )
-from app.providers.elvis_lidar_provider import fetch_elvis_elevation_grid
 from app.providers.geo_utils import LocalMetricFrame
 from app.providers.geocoding_provider import (
     geocode_address,
@@ -101,15 +100,6 @@ async def execute_pipeline(
         grid = load_elevation_grid(
             dsm_id=req.dsm_id,
             dtm_id=req.dtm_id,
-            frame=frame,
-            radius_m=req.radius_m,
-            resolution_m=req.grid_resolution_m,
-        )
-    else:
-        # Check automated ELVIS LiDAR elevation for Australian sites
-        grid = await fetch_elvis_elevation_grid(
-            lat=lat,
-            lon=lon,
             frame=frame,
             radius_m=req.radius_m,
             resolution_m=req.grid_resolution_m,

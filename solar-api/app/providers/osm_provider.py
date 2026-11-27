@@ -181,22 +181,22 @@ async def fetch_osm_buildings(
     radius_m: float,
     frame: LocalMetricFrame,
 ) -> tuple[OsmBuilding, list[OsmBuilding]]:
-    """Fetch building footprints around (lat, lon) via OpenFreeMap MVT, ML Footprints, or Overpass fallback."""
-    # 1. Primary: High-speed authentic vector tiles from OpenFreeMap
-    from app.providers.openfreemap_provider import fetch_openfreemap_buildings
+    """Fetch building footprints globally using Microsoft Global ML Footprints as primary provider."""
+    # 1. Primary: Microsoft Global ML Building Footprints
+    from app.providers.ml_footprint_provider import fetch_ml_buildings
 
     try:
-        target, neighbors = await fetch_openfreemap_buildings(lat, lon, radius_m, frame)
+        target, neighbors = await fetch_ml_buildings(lat, lon, radius_m, frame)
         if target.osm_id != "placeholder-target":
             return target, neighbors
     except Exception:
         pass
 
-    # 2. Secondary: Remote ML / Satellite Footprints if configured
-    from app.providers.ml_footprint_provider import fetch_ml_buildings
+    # 2. Secondary fallback: High-speed authentic vector tiles from OpenFreeMap
+    from app.providers.openfreemap_provider import fetch_openfreemap_buildings
 
     try:
-        target, neighbors = await fetch_ml_buildings(lat, lon, radius_m, frame)
+        target, neighbors = await fetch_openfreemap_buildings(lat, lon, radius_m, frame)
         if target.osm_id != "placeholder-target":
             return target, neighbors
     except Exception:

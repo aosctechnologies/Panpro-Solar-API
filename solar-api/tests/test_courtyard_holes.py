@@ -134,21 +134,8 @@ async def test_ml_footprint_provider_no_mock_data():
 
     target, neighbors = await fetch_ml_buildings(lat, lon, 60.0, frame)
 
-    # In compliance with Rule 10, placeholder is returned allowing real OpenFreeMap/OSM data to load
+    # In compliance with Rule 10, placeholder is returned when no external ML API is active
     assert target.osm_id == "placeholder-target"
-
-
-@pytest.mark.asyncio
-async def test_elvis_lidar_returns_none_without_mock_grid():
-    """Verify that fetch_elvis_elevation_grid returns None safely without fabricating flat rasters."""
-    from app.providers.elvis_lidar_provider import fetch_elvis_elevation_grid
-
-    lat, lon = -34.92878, 138.59113
-    frame = LocalMetricFrame.from_lat_lon(lat, lon)
-
-    grid = await fetch_elvis_elevation_grid(lat, lon, frame, radius_m=60.0, resolution_m=0.5)
-    # Per Rule 10, no synthetic grids are created
-    assert grid is None
 
 
 @pytest.mark.asyncio

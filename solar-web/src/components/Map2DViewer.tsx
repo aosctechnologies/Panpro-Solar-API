@@ -67,17 +67,43 @@ export const Map2DViewer: React.FC<Map2DViewerProps> = ({
 
     const map = new maplibregl.Map({
       container: containerRef.current,
+      maxTileCacheSize: 0,
+      transformRequest: (url: string, resourceType?: string) => {
+        if (resourceType === 'Tile' || resourceType === 'Source') {
+          return {
+            url,
+            headers: {
+              'Cache-Control': 'no-cache, no-store, must-revalidate',
+              'Pragma': 'no-cache',
+              'Expires': '0',
+            },
+          };
+        }
+        return { url };
+      },
       style: {
         version: 8,
         sources: {
-          osm: {
+          satellite: {
             type: 'raster',
-            tiles: ['https://tile.openstreetmap.org/{z}/{x}/{y}.png'],
+            tiles: [
+              'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+            ],
             tileSize: 256,
-            attribution: '&copy; OpenStreetMap contributors',
+            maxzoom: 20,
+            attribution: '&copy; Esri World Imagery',
           },
         },
-        layers: [{ id: 'osm-base', type: 'raster', source: 'osm' }],
+        layers: [
+          {
+            id: 'satellite-base',
+            type: 'raster',
+            source: 'satellite',
+            paint: {
+              'raster-fade-duration': 0,
+            },
+          },
+        ],
       },
       center: [data.location.lon, data.location.lat],
       zoom: 19,
@@ -109,7 +135,12 @@ export const Map2DViewer: React.FC<Map2DViewerProps> = ({
           ],
           'fill-extrusion-height': ['coalesce', ['get', 'height_m'], 8.0],
           'fill-extrusion-base': 0,
-          'fill-extrusion-opacity': 0.82,
+          'fill-extrusion-opacity': [
+            'case',
+            ['==', ['get', 'role'], 'target'],
+            0.22,
+            0.75,
+          ],
         },
       });
 
