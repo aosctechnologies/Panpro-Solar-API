@@ -16,9 +16,9 @@ interface SiteInputPanelProps {
 export const SiteInputPanel: React.FC<SiteInputPanelProps> = ({ loading, onSubmit }) => {
   const [mode, setMode] = useState<'address' | 'coords'>('address');
 
-  // Cascading Country -> State -> City dropdowns
+  // Cascading Country -> State -> City dropdowns (defaults to Global Search across all countries)
   const countries = useMemo(() => Country.getAllCountries(), []);
-  const [countryCode, setCountryCode] = useState('AU');
+  const [countryCode, setCountryCode] = useState('');
   const [stateCode, setStateCode] = useState('');
   const [cityName, setCityName] = useState('');
 
@@ -139,8 +139,61 @@ export const SiteInputPanel: React.FC<SiteInputPanelProps> = ({ loading, onSubmi
     suppressNextFetchRef.current = true;
     setAddress(s.display_name);
     setSelectedCoords({ lat: s.lat, lon: s.lon, postcode: s.postcode, state: s.state });
+    setLat(String(s.lat));
+    setLon(String(s.lon));
     setSuggestions([]);
     setShowSuggestions(false);
+
+    // Auto-detect & sync Country
+    let matchedCountryCode = countryCode;
+    if (s.country_code) {
+      const match = countries.find(
+        (c) => c.isoCode.toUpperCase() === s.country_code?.toUpperCase(),
+      );
+      if (match) {
+        matchedCountryCode = match.isoCode;
+        setCountryCode(match.isoCode);
+      }
+    } else if (s.country) {
+      const match = countries.find(
+        (c) => c.name.toLowerCase() === s.country?.toLowerCase(),
+      );
+      if (match) {
+        matchedCountryCode = match.isoCode;
+        setCountryCode(match.isoCode);
+      }
+    }
+
+    // Auto-detect & sync State & City
+    if (matchedCountryCode && (s.state || s.display_name)) {
+      const countryStates = State.getStatesOfCountry(matchedCountryCode);
+      const matchState = countryStates.find(
+        (st) =>
+          (s.state && st.name.toLowerCase() === s.state.toLowerCase()) ||
+          (s.state && st.isoCode.toLowerCase() === s.state.toLowerCase()) ||
+          s.display_name.toLowerCase().includes(st.name.toLowerCase()),
+      );
+      if (matchState) {
+        setStateCode(matchState.isoCode);
+        if (s.city || s.display_name) {
+          const stateCities = City.getCitiesOfState(matchedCountryCode, matchState.isoCode);
+          const matchCity = stateCities.find(
+            (ct) =>
+              (s.city && ct.name.toLowerCase() === s.city.toLowerCase()) ||
+              s.display_name.toLowerCase().includes(ct.name.toLowerCase()),
+          );
+          if (matchCity) {
+            setCityName(matchCity.name);
+          } else if (s.city) {
+            setCityName(s.city);
+          }
+        }
+      } else if (s.city) {
+        setCityName(s.city);
+      }
+    } else if (s.city) {
+      setCityName(s.city);
+    }
   }
 
   function handleApplyTariff(sel: AppliedTariffSelection) {
@@ -247,7 +300,7 @@ export const SiteInputPanel: React.FC<SiteInputPanelProps> = ({ loading, onSubmi
               onChange={(e) => handleCountryChange(e.target.value)}
               style={inputStyle}
             >
-              <option value="">Select Country...</option>
+              <option value="">All Countries (Global Search)</option>
               {countries.map((c) => (
                 <option key={c.isoCode} value={c.isoCode}>
                   {c.name}
@@ -320,7 +373,7 @@ export const SiteInputPanel: React.FC<SiteInputPanelProps> = ({ loading, onSubmi
                   setAddress(e.target.value);
                   setSelectedCoords(null);
                 }}
-                placeholder="Start typing street, house no, or road..."
+                placeholder="Type any address, road, landmark, or city worldwide..."
                 style={{ ...inputStyle, paddingRight: 28 }}
               />
               <Search
@@ -332,16 +385,16 @@ export const SiteInputPanel: React.FC<SiteInputPanelProps> = ({ loading, onSubmi
 
             {searchingAddr && (
               <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 3 }}>
-                Searching address suggestions...
+                Searching address suggestions globally...
               </div>
             )}
 
             {!searchingAddr && showSuggestions && suggestions.length === 0 && address.trim().length >= 3 && (
               <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 3 }}>
                 No matching addresses found
-                {cityName || selectedState?.name
-                  ? ` in ${[cityName, selectedState?.name].filter(Boolean).join(', ')}`
-                  : ''}. You can still submit the full address directly.
+                {countryCode
+                  ? ` in ${[cityName, selectedState?.name, selectedCountry?.name].filter(Boolean).join(', ')}`
+                  : ' globally'}. You can still submit the full address directly.
               </div>
             )}
 

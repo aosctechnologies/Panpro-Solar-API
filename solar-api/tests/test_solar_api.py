@@ -326,7 +326,14 @@ def test_address_autocomplete_endpoint() -> None:
     """Verify /v1/solar/autocomplete returns scoped suggestions."""
     client = TestClient(app)
     mock_matches = [
-        GeocodedLocation(lat=48.8511, lon=2.3502, display_name="1 Rue Maître Albert, Paris, France")
+        GeocodedLocation(
+            lat=48.8511,
+            lon=2.3502,
+            display_name="1 Rue Maître Albert, Paris, France",
+            city="Paris",
+            country="France",
+            country_code="FR",
+        )
     ]
     with patch("app.api.routes.autocomplete_address", new=AsyncMock(return_value=mock_matches)):
         resp = client.get(
@@ -338,3 +345,35 @@ def test_address_autocomplete_endpoint() -> None:
         assert body["success"] is True
         assert len(body["data"]) == 1
         assert body["data"][0]["display_name"] == "1 Rue Maître Albert, Paris, France"
+        assert body["data"][0]["city"] == "Paris"
+        assert body["data"][0]["country"] == "France"
+        assert body["data"][0]["country_code"] == "FR"
+
+
+def test_address_autocomplete_global_endpoint() -> None:
+    """Verify /v1/solar/autocomplete works globally without country/state/city filters."""
+    client = TestClient(app)
+    mock_matches = [
+        GeocodedLocation(
+            lat=31.6574,
+            lon=74.8596,
+            display_name="Sector 4, D - Block, Ranjit Avenue, Amritsar, Punjab, India",
+            city="Amritsar",
+            state="Punjab",
+            country="India",
+            country_code="IN",
+            postcode="143001",
+        )
+    ]
+    with patch("app.api.routes.autocomplete_address", new=AsyncMock(return_value=mock_matches)):
+        resp = client.get(
+            "/v1/solar/autocomplete",
+            params={"q": "District Shopping Complex, Ranjit Avenue"},
+        )
+        assert resp.status_code == 200
+        body = resp.json()
+        assert body["success"] is True
+        assert len(body["data"]) == 1
+        assert body["data"][0]["city"] == "Amritsar"
+        assert body["data"][0]["country"] == "India"
+        assert body["data"][0]["country_code"] == "IN"

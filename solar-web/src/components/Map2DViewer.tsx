@@ -70,13 +70,10 @@ export const Map2DViewer: React.FC<Map2DViewerProps> = ({
       maxTileCacheSize: 0,
       transformRequest: (url: string, resourceType?: string) => {
         if (resourceType === 'Tile' || resourceType === 'Source') {
+          // Cache-busting query parameter strictly forces fresh fetch without triggering CORS preflight rejections
+          const sep = url.includes('?') ? '&' : '?';
           return {
-            url,
-            headers: {
-              'Cache-Control': 'no-cache, no-store, must-revalidate',
-              'Pragma': 'no-cache',
-              'Expires': '0',
-            },
+            url: `${url}${sep}_nocache=${Date.now()}`,
           };
         }
         return { url };

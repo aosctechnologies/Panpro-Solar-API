@@ -22,6 +22,7 @@ class Settings(BaseSettings):
     overpass_url: str = "https://overpass-api.de/api/interpreter"
     nominatim_url: str = "https://nominatim.openstreetmap.org/search"
     nominatim_reverse_url: str = "https://nominatim.openstreetmap.org/reverse"
+    photon_url: str = "https://photon.komoot.io/api"
     open_meteo_weather_url: str = "https://api.open-meteo.com/v1/forecast"
     open_meteo_elevation_url: str = "https://api.open-meteo.com/v1/elevation"
     cdr_eme_base_url: str = "https://cdr.energymadeeasy.gov.au"

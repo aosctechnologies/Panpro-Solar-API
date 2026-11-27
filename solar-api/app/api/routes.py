@@ -66,6 +66,9 @@ async def address_autocomplete(
             lon=m.lon,
             postcode=m.postcode,
             state=m.state,
+            city=m.city,
+            country=m.country,
+            country_code=m.country_code,
         )
         for m in matches
     ]

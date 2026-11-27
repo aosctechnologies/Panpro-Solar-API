@@ -175,4 +175,7 @@ export interface AddressSuggestion {
   lon: number;
   postcode?: string | null;
   state?: string | null;
+  city?: string | null;
+  country?: string | null;
+  country_code?: string | null;
 }

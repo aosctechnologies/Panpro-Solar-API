@@ -167,6 +167,9 @@ class AddressSuggestion(BaseModel):
     lon: float
     postcode: str | None = None
     state: str | None = None
+    city: str | None = None
+    country: str | None = None
+    country_code: str | None = None
 
 
 class QuoteRequest(AnalyzeRequest):
