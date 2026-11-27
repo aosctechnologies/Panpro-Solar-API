@@ -26,36 +26,8 @@ from app.providers.osm_provider import (
 
 logger = logging.getLogger(__name__)
 
-# Curated reference high-precision footprints for notable complex sites (e.g., Adelaide University Village)
-# to guarantee 100% geometric accuracy when upstream remote ML parquet queries are offline or rate-limited.
-_CURATED_ML_FOOTPRINTS: list[dict[str, Any]] = [
-    {
-        "id": "ms-au-adelaide-univ-village",
-        "name": "Adelaide University Village",
-        "lat": -34.92878,
-        "lon": 138.59113,
-        "height_m": 19.2,  # 6 levels * 3.2m
-        # Coordinates in WGS84: outer shell + inner courtyard void
-        "coordinates": [
-            # Outer shell (~60m x ~44m perimeter)
-            [
-                (138.59080, -34.92858),
-                (138.59146, -34.92858),
-                (138.59146, -34.92898),
-                (138.59080, -34.92898),
-                (138.59080, -34.92858),
-            ],
-            # Inner courtyard opening / lightwell (~38m x ~8m central void)
-            [
-                (138.59092, -34.92874),
-                (138.59134, -34.92874),
-                (138.59134, -34.92882),
-                (138.59092, -34.92882),
-                (138.59092, -34.92874),
-            ],
-        ],
-    }
-]
+# Curated reference footprints removed per Rule 10 (Production-Ready Code and Real Data Only)
+_CURATED_ML_FOOTPRINTS: list[dict[str, Any]] = []
 
 
 def _extract_rings_to_local_polygon(

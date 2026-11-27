@@ -152,11 +152,11 @@ def test_full_dsm_pipeline_and_glb_export(
 
     with (
         patch(
-            "app.api.routes.fetch_osm_buildings",
+            "app.services.pipeline_runner.fetch_osm_buildings",
             new=AsyncMock(return_value=(target, [neighbor])),
         ),
-        patch("app.api.routes.fetch_average_cloud_cover", new=AsyncMock(return_value=30.0)),
-        patch("app.api.routes.fetch_terrain_horizon", new=AsyncMock(return_value=flat_horizon)),
+        patch("app.services.pipeline_runner.fetch_average_cloud_cover", new=AsyncMock(return_value=30.0)),
+        patch("app.services.pipeline_runner.fetch_terrain_horizon", new=AsyncMock(return_value=flat_horizon)),
     ):
         resp = client.post(
             "/v1/solar/analyze",
@@ -210,11 +210,11 @@ def test_osm_fallback_mode() -> None:
     client = TestClient(app)
     with (
         patch(
-            "app.api.routes.fetch_osm_buildings",
+            "app.services.pipeline_runner.fetch_osm_buildings",
             new=AsyncMock(return_value=(target, [])),
         ),
-        patch("app.api.routes.fetch_average_cloud_cover", new=AsyncMock(return_value=35.0)),
-        patch("app.api.routes.fetch_terrain_horizon", new=AsyncMock(return_value=flat_horizon)),
+        patch("app.services.pipeline_runner.fetch_average_cloud_cover", new=AsyncMock(return_value=35.0)),
+        patch("app.services.pipeline_runner.fetch_terrain_horizon", new=AsyncMock(return_value=flat_horizon)),
     ):
         resp = client.post("/v1/solar/analyze", json={"lat": lat, "lon": lon, "radius_m": 35.0})
         assert resp.status_code == 200
@@ -245,10 +245,10 @@ def test_address_geocoding_and_get_endpoint() -> None:
     assert bad_req.status_code == 422
 
     with (
-        patch("app.api.routes.geocode_address", new=AsyncMock(return_value=mock_geo)),
-        patch("app.api.routes.fetch_osm_buildings", new=AsyncMock(return_value=(target, []))),
-        patch("app.api.routes.fetch_average_cloud_cover", new=AsyncMock(return_value=35.0)),
-        patch("app.api.routes.fetch_terrain_horizon", new=AsyncMock(return_value=flat_horizon)),
+        patch("app.services.pipeline_runner.geocode_address", new=AsyncMock(return_value=mock_geo)),
+        patch("app.services.pipeline_runner.fetch_osm_buildings", new=AsyncMock(return_value=(target, []))),
+        patch("app.services.pipeline_runner.fetch_average_cloud_cover", new=AsyncMock(return_value=35.0)),
+        patch("app.services.pipeline_runner.fetch_terrain_horizon", new=AsyncMock(return_value=flat_horizon)),
     ):
         post_resp = client.post(
             "/v1/solar/analyze",
@@ -291,9 +291,9 @@ def test_quote_endpoint_and_openfreemap_tile_math() -> None:
     client = TestClient(app)
 
     with (
-        patch("app.api.routes.fetch_osm_buildings", new=AsyncMock(return_value=(target, []))),
-        patch("app.api.routes.fetch_average_cloud_cover", new=AsyncMock(return_value=30.0)),
-        patch("app.api.routes.fetch_terrain_horizon", new=AsyncMock(return_value=flat_horizon)),
+        patch("app.services.pipeline_runner.fetch_osm_buildings", new=AsyncMock(return_value=(target, []))),
+        patch("app.services.pipeline_runner.fetch_average_cloud_cover", new=AsyncMock(return_value=30.0)),
+        patch("app.services.pipeline_runner.fetch_terrain_horizon", new=AsyncMock(return_value=flat_horizon)),
     ):
         resp = client.post(
             "/v1/solar/quote",
