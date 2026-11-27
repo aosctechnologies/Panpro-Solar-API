@@ -15,7 +15,9 @@ WORKDIR /app
 
 # Install minimal OS dependencies for geospatial wheels
 RUN apt-get update && apt-get install -y --no-install-recommends \
+    ca-certificates \
     curl \
+    libexpat1 \
     libgomp1 \
     && rm -rf /var/lib/apt/lists/*
 
