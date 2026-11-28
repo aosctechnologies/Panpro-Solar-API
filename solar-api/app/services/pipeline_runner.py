@@ -56,7 +56,12 @@ async def execute_pipeline(
     resolved_building_name: str | None = None
     if req.lat is not None and req.lon is not None:
         lat, lon = req.lat, req.lon
-        rev_task = reverse_geocode(lat, lon)
+        if req.address and req.address.strip():
+            resolved_address = req.address.strip()
+            resolved_building_name = resolved_address.split(",")[0].strip() or None
+            rev_task = None
+        else:
+            rev_task = reverse_geocode(lat, lon)
     else:
         assert req.address is not None
         geo = await geocode_address(req.address)
@@ -91,8 +96,8 @@ async def execute_pipeline(
             horizon_task,
         )
 
-    # If building has an OSM name tag, prefer or fallback to it
-    if target.name:
+    # Prefer meaningful building/parcel name over generic type labels
+    if target.name and target.name.strip().lower() not in {"residential", "house", "building", "yes", "commercial"}:
         resolved_building_name = target.name
 
     grid: LocalElevationGrid | None = None

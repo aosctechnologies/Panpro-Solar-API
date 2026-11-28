@@ -8,7 +8,9 @@ from shapely import affinity
 from shapely.geometry import Polygon
 
 from app.providers.au_building_provider import _parse_geojson_buildings
+from app.providers.australian_address_provider import parse_australian_address
 from app.providers.geo_utils import LocalMetricFrame
+from app.providers.ml_footprint_provider import _find_pmtiles_entry, _zxy_to_tileid
 from app.providers.osm_provider import OsmBuilding
 from app.services.panel_optimizer import optimize_panel_placement
 from app.services.roof_planes import detect_roof_facets
@@ -101,3 +103,47 @@ def test_panels_align_to_angled_building_walls() -> None:
     dy = coords[1][1] - coords[0][1]
     edge_mod90 = math.degrees(math.atan2(dy, dx)) % 90.0
     assert min(abs(edge_mod90 - 37.0), abs(edge_mod90 - 37.0 - 90.0)) < 1.5
+
+
+def test_parse_australian_address_all_states() -> None:
+    """Australian address parser extracts components across all states and multi-word streets."""
+    wa = parse_australian_address("100 St Georges Terrace, Perth WA 6000, Australia")
+    assert wa["street_number"] == "100"
+    assert wa["street_name"] == "ST GEORGES"
+    assert wa["street_type"] == "TERRACE"
+    assert wa["suburb"] == "PERTH"
+    assert wa["state"] == "WA"
+    assert wa["postcode"] == "6000"
+
+    vic = parse_australian_address("120 Collins Street, Melbourne VIC 3000")
+    assert vic["street_number"] == "120"
+    assert vic["street_name"] == "COLLINS"
+    assert vic["state"] == "VIC"
+    assert vic["postcode"] == "3000"
+
+    nsw = parse_australian_address("Unit 4, 200A George St, Sydney New South Wales 2000")
+    assert nsw["street_number"] == "200A"
+    assert nsw["street_name"] == "GEORGE"
+    assert nsw["state"] == "NSW"
+    assert nsw["postcode"] == "2000"
+
+    act = parse_australian_address("24 Kinkead Street, Evatt ACT 2617, Australia")
+    assert act["street_number"] == "24"
+    assert act["street_name"] == "KINKEAD"
+    assert act["suburb"] == "EVATT"
+    assert act["state"] == "ACT"
+    assert act["postcode"] == "2617"
+
+
+def test_pmtiles_hilbert_and_directory_lookup() -> None:
+    """PMTiles v3 Hilbert tile ID and binary directory lookup match expected entries."""
+    tid = _zxy_to_tileid(14, 14976, 9906)
+    assert tid == 288217689
+
+    entries = [
+        (288217472, 100, 50, 0),
+        (288218000, 200, 60, 5),
+    ]
+    assert _find_pmtiles_entry(entries, tid) == (288217472, 100, 50, 0)
+    assert _find_pmtiles_entry(entries, 288218002) == (288218000, 200, 60, 5)
+    assert _find_pmtiles_entry(entries, 288218010) is None

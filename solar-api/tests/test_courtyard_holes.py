@@ -125,8 +125,8 @@ def test_panel_optimizer_avoids_courtyard_hole():
 
 
 @pytest.mark.asyncio
-async def test_ml_footprint_provider_no_mock_data():
-    """Verify that fetch_ml_buildings does not return fake hardcoded mock footprints."""
+async def test_ml_footprint_provider_live_overture_geometry():
+    """Verify that fetch_ml_buildings resolves authentic live Overture/Microsoft ML footprints."""
     from app.providers.ml_footprint_provider import fetch_ml_buildings
 
     lat, lon = -34.92878, 138.59113
@@ -134,8 +134,10 @@ async def test_ml_footprint_provider_no_mock_data():
 
     target, neighbors = await fetch_ml_buildings(lat, lon, 60.0, frame)
 
-    # In compliance with Rule 10, placeholder is returned when no external ML API is active
-    assert target.osm_id == "placeholder-target"
+    assert target.osm_id != "placeholder-target"
+    assert target.polygon.is_valid
+    assert target.polygon.area > 50.0
+    assert len(neighbors) >= 1
 
 
 @pytest.mark.asyncio

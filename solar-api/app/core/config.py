@@ -19,6 +19,8 @@ class Settings(BaseSettings):
 
     # Allowlisted external endpoints
     openfreemap_tilejson_url: str = "https://tiles.openfreemap.org/planet"
+    overture_stac_url: str = "https://stac.overturemaps.org/catalog.json"
+    overture_buildings_pmtiles_url: str = "https://overturemaps-extras-us-west-2.s3.us-west-2.amazonaws.com/tiles/2026-11-18.0/buildings.pmtiles"
     overpass_url: str = "https://overpass-api.de/api/interpreter"
     nominatim_url: str = "https://nominatim.openstreetmap.org/search"
     nominatim_reverse_url: str = "https://nominatim.openstreetmap.org/reverse"
