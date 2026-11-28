@@ -1,8 +1,9 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import maplibregl from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import type { QuoteResponseData } from '../types/solar';
 import { Map2DToolbar, type LayerKey } from './Map2DToolbar';
+import { getAerialImageryConfig, STREET_LABELS_CONFIG } from '../utils/aerialImagery';
 
 interface Map2DViewerProps {
   data: QuoteResponseData;
@@ -62,6 +63,11 @@ export const Map2DViewer: React.FC<Map2DViewerProps> = ({
   const [hoveredInfo, setHoveredInfo] = useState<Record<string, unknown> | null>(null);
   const [selectedInfo, setSelectedInfo] = useState<Record<string, unknown> | null>(null);
 
+  const imageryConfig = useMemo(
+    () => getAerialImageryConfig(data.location.lat, data.location.lon),
+    [data.location.lat, data.location.lon],
+  );
+
   useEffect(() => {
     if (!containerRef.current) return;
 
@@ -83,12 +89,10 @@ export const Map2DViewer: React.FC<Map2DViewerProps> = ({
         sources: {
           satellite: {
             type: 'raster',
-            tiles: [
-              'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
-            ],
-            tileSize: 256,
-            maxzoom: 20,
-            attribution: '&copy; Esri World Imagery',
+            tiles: imageryConfig.tiles,
+            tileSize: imageryConfig.tileSize,
+            maxzoom: imageryConfig.maxzoom,
+            attribution: imageryConfig.attribution,
           },
         },
         layers: [
@@ -212,6 +216,22 @@ export const Map2DViewer: React.FC<Map2DViewerProps> = ({
           'fill-color': '#ef4444',
           'fill-opacity': 0.38,
           'fill-outline-color': '#b91c1c',
+        },
+      });
+
+      // 7. OpenFreeMap / Street Labels Overlay (crisp street names & numbers above satellite imagery)
+      map.addSource(STREET_LABELS_CONFIG.sourceId, {
+        type: 'raster',
+        tiles: STREET_LABELS_CONFIG.tiles,
+        tileSize: STREET_LABELS_CONFIG.tileSize,
+        attribution: STREET_LABELS_CONFIG.attribution,
+      });
+      map.addLayer({
+        id: STREET_LABELS_CONFIG.layerId,
+        type: 'raster',
+        source: STREET_LABELS_CONFIG.sourceId,
+        paint: {
+          'raster-opacity': 0.88,
         },
       });
 
@@ -508,6 +528,26 @@ export const Map2DViewer: React.FC<Map2DViewerProps> = ({
           ))}
         </div>
       )}
+
+      {/* Active Aerial Imagery & Map Labels Provider Attribution */}
+      <div
+        style={{
+          position: 'absolute',
+          bottom: 10,
+          right: 10,
+          background: 'rgba(15, 23, 42, 0.78)',
+          color: '#cbd5e1',
+          fontSize: 10.5,
+          padding: '4px 9px',
+          borderRadius: 4,
+          zIndex: 10,
+          pointerEvents: 'none',
+          backdropFilter: 'blur(4px)',
+          border: '1px solid rgba(255, 255, 255, 0.12)',
+        }}
+      >
+        Aerial: <strong style={{ color: '#ffffff' }}>{imageryConfig.providerName}</strong>
+      </div>
     </div>
   );
 };

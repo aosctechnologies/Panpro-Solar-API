@@ -2,6 +2,29 @@
 
 from __future__ import annotations
 
+import os
+import sys
+
+# Ensure Windows C++ runtime DLLs are located for compiled C-extensions (pyclipper, rasterio)
+if sys.platform == "win32":
+    import ctypes
+    from pathlib import Path
+
+    _possible_dll_dirs = [
+        Path(sys.prefix) / "Lib" / "site-packages" / "pyclipper",
+        Path(sys.prefix) / "Scripts",
+        Path(sys.prefix),
+    ]
+    for _d in _possible_dll_dirs:
+        if _d.exists():
+            try:
+                os.add_dll_directory(str(_d))
+                _dll_file = _d / "msvcp140.dll"
+                if _dll_file.exists():
+                    ctypes.CDLL(str(_dll_file))
+            except Exception:
+                pass
+
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse

@@ -15,6 +15,7 @@ import { SiteInputPanel } from './components/SiteInputPanel';
 import { Map2DViewer } from './components/Map2DViewer';
 import { Model3DViewer } from './components/Model3DViewer';
 import { QuoteReportPanel } from './components/QuoteReportPanel';
+import { ErrorBoundary } from './components/ErrorBoundary';
 
 export const App: React.FC = () => {
   const [viewMode, setViewMode] = useState<'2d' | '3d' | 'split'>('2d');
@@ -267,40 +268,45 @@ export const App: React.FC = () => {
                 </div>
 
                 {/* Viewport Content */}
-                {viewMode === '2d' && (
-                  <Map2DViewer
-                    data={quoteData}
-                    height={460}
-                    selectedPanelId={selectedPanelId}
-                    onSelectPanel={setSelectedPanelId}
-                    onAddExclusion={handleAddExclusion}
-                    exclusions={exclusions}
-                    onClearExclusions={handleClearExclusions}
-                  />
-                )}
+                <ErrorBoundary
+                  key={`${viewMode}-${quoteData.location.lat}-${quoteData.location.lon}`}
+                  fallbackTitle="Map or 3D viewport failed to render"
+                >
+                  {viewMode === '2d' && (
+                    <Map2DViewer
+                      data={quoteData}
+                      height={460}
+                      selectedPanelId={selectedPanelId}
+                      onSelectPanel={setSelectedPanelId}
+                      onAddExclusion={handleAddExclusion}
+                      exclusions={exclusions}
+                      onClearExclusions={handleClearExclusions}
+                    />
+                  )}
 
-                {viewMode === '3d' && (
-                  <Model3DViewer glbBuffer={glbBuffer} />
-                )}
+                  {viewMode === '3d' && (
+                    <Model3DViewer glbBuffer={glbBuffer} />
+                  )}
 
-                {viewMode === 'split' && (
-                  <div className="viewport-split-container">
-                    <div style={{ borderRight: '1px solid var(--border-subtle)', height: '100%', position: 'relative' }}>
-                      <Map2DViewer
-                        data={quoteData}
-                        height="100%"
-                        selectedPanelId={selectedPanelId}
-                        onSelectPanel={setSelectedPanelId}
-                        onAddExclusion={handleAddExclusion}
-                        exclusions={exclusions}
-                        onClearExclusions={handleClearExclusions}
-                      />
+                  {viewMode === 'split' && (
+                    <div className="viewport-split-container">
+                      <div style={{ borderRight: '1px solid var(--border-subtle)', height: '100%', position: 'relative' }}>
+                        <Map2DViewer
+                          data={quoteData}
+                          height="100%"
+                          selectedPanelId={selectedPanelId}
+                          onSelectPanel={setSelectedPanelId}
+                          onAddExclusion={handleAddExclusion}
+                          exclusions={exclusions}
+                          onClearExclusions={handleClearExclusions}
+                        />
+                      </div>
+                      <div style={{ height: '100%' }}>
+                        <Model3DViewer glbBuffer={glbBuffer} />
+                      </div>
                     </div>
-                    <div style={{ height: '100%' }}>
-                      <Model3DViewer glbBuffer={glbBuffer} />
-                    </div>
-                  </div>
-                )}
+                  )}
+                </ErrorBoundary>
               </div>
 
               {/* Quotation & Engineering Report Panel */}

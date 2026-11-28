@@ -83,10 +83,19 @@ def _extract_location_details(
 
 
 async def geocode_address(address: str) -> GeocodedLocation:
-    """Resolve a street/home address to (lat, lon) via Nominatim with progressive fallback."""
+    """Resolve a street/home address to (lat, lon) via Australian cadastre or Nominatim with progressive fallback."""
     cleaned = address.strip()
     if len(cleaned) < 3:
         raise GeocodingError("Address must be at least 3 characters long.")
+
+    # 0. Tier 1: Authoritative Australian Cadastre & G-NAF registry lookup
+    try:
+        from app.providers.australian_address_provider import lookup_australian_cadastre
+        au_matches = await lookup_australian_cadastre(cleaned, limit=1)
+        if au_matches:
+            return au_matches[0]
+    except Exception:
+        pass
 
     settings = get_settings()
     headers = {"User-Agent": "solar-api/0.1.0 (solar-analysis-service)"}
@@ -451,22 +460,54 @@ async def autocomplete_address(
     if len(cleaned) < 2:
         return []
 
-    candidates = _build_candidate_queries(cleaned, city=city, state=state)
     target_limit = max(1, min(limit, 10))
+    results: list[GeocodedLocation] = []
+    seen: set[tuple[float, float]] = set()
 
-    # Tier 1: Photon elastic geocoder (fast, typo-tolerant, global POIs and streets)
-    results = await _query_photon(candidates, country_code=country_code, limit=target_limit)
-
-    # Tier 2: Nominatim fallback / supplement if Photon returned fewer results
-    if len(results) < target_limit:
-        seen = {(round(r.lat, 4), round(r.lon, 4)) for r in results}
-        nom_results = await _query_nominatim_autocomplete(
-            candidates,
+    # Tier 1: Australian Cadastre & G-NAF (if Australian query)
+    try:
+        from app.providers.australian_address_provider import lookup_australian_cadastre
+        au_matches = await lookup_australian_cadastre(
+            cleaned,
             country_code=country_code,
-            limit=target_limit - len(results),
-            existing_coords=seen,
+            state=state,
+            city=city,
+            limit=target_limit,
         )
-        results.extend(nom_results)
+        for am in au_matches:
+            rounded = (round(am.lat, 4), round(am.lon, 4))
+            if rounded not in seen:
+                results.append(am)
+                seen.add(rounded)
+    except Exception:
+        pass
+
+    # If Australian cadastre already satisfied the request or provides candidates, supplement via Photon
+    remaining_limit = target_limit - len(results)
+    if remaining_limit > 0:
+        candidates = _build_candidate_queries(cleaned, city=city, state=state)
+
+        # Tier 2: Photon elastic geocoder (fast, typo-tolerant, global POIs and streets)
+        photon_results = await _query_photon(candidates, country_code=country_code, limit=remaining_limit)
+        for pr in photon_results:
+            rounded = (round(pr.lat, 4), round(pr.lon, 4))
+            if rounded not in seen:
+                results.append(pr)
+                seen.add(rounded)
+
+        # Tier 3: Nominatim fallback / supplement if still under limit
+        if len(results) < target_limit:
+            nom_results = await _query_nominatim_autocomplete(
+                candidates,
+                country_code=country_code,
+                limit=target_limit - len(results),
+                existing_coords=seen,
+            )
+            for nr in nom_results:
+                rounded = (round(nr.lat, 4), round(nr.lon, 4))
+                if rounded not in seen:
+                    results.append(nr)
+                    seen.add(rounded)
 
     # Optional regional filtering if state/city is specified (soft preference without wiping results)
     if state or city:
