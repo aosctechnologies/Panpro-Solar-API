@@ -3,7 +3,7 @@ import maplibregl from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import type { QuoteResponseData } from '../types/solar';
 import { Map2DToolbar, type LayerKey } from './Map2DToolbar';
-import { getAerialImageryConfig, STREET_LABELS_CONFIG } from '../utils/aerialImagery';
+import { getAerialImageryConfig, OPENFREEMAP_LABELS_CONFIG } from '../utils/aerialImagery';
 
 interface Map2DViewerProps {
   data: QuoteResponseData;
@@ -86,6 +86,7 @@ export const Map2DViewer: React.FC<Map2DViewerProps> = ({
       },
       style: {
         version: 8,
+        glyphs: OPENFREEMAP_LABELS_CONFIG.glyphs,
         sources: {
           satellite: {
             type: 'raster',
@@ -122,26 +123,29 @@ export const Map2DViewer: React.FC<Map2DViewerProps> = ({
       map.addSource('src-usable-area', { type: 'geojson', data: data.geojson.usable_area as never });
       map.addSource('src-panels', { type: 'geojson', data: data.geojson.panels as never });
 
-      // 2. 3D Building Extrusions (Target vs Neighbors)
+      // 2. 3D Building Extrusions (split target vs neighbors because fill-extrusion-opacity requires a scalar)
       map.addLayer({
-        id: 'layer-buildings',
+        id: 'layer-buildings-neighbors',
         type: 'fill-extrusion',
         source: 'src-buildings',
+        filter: ['!=', ['get', 'role'], 'target'],
         paint: {
-          'fill-extrusion-color': [
-            'case',
-            ['==', ['get', 'role'], 'target'],
-            '#0284c7', // vibrant cyan/blue for target building
-            '#64748b', // slate for surrounding neighbors
-          ],
+          'fill-extrusion-color': '#64748b',
           'fill-extrusion-height': ['coalesce', ['get', 'height_m'], 8.0],
           'fill-extrusion-base': 0,
-          'fill-extrusion-opacity': [
-            'case',
-            ['==', ['get', 'role'], 'target'],
-            0.22,
-            0.75,
-          ],
+          'fill-extrusion-opacity': 0.72,
+        },
+      });
+      map.addLayer({
+        id: 'layer-buildings-target',
+        type: 'fill-extrusion',
+        source: 'src-buildings',
+        filter: ['==', ['get', 'role'], 'target'],
+        paint: {
+          'fill-extrusion-color': '#0284c7',
+          'fill-extrusion-height': ['coalesce', ['get', 'height_m'], 8.0],
+          'fill-extrusion-base': 0,
+          'fill-extrusion-opacity': 0.22,
         },
       });
 
@@ -219,19 +223,45 @@ export const Map2DViewer: React.FC<Map2DViewerProps> = ({
         },
       });
 
-      // 7. OpenFreeMap / Street Labels Overlay (crisp street names & numbers above satellite imagery)
-      map.addSource(STREET_LABELS_CONFIG.sourceId, {
-        type: 'raster',
-        tiles: STREET_LABELS_CONFIG.tiles,
-        tileSize: STREET_LABELS_CONFIG.tileSize,
-        attribution: STREET_LABELS_CONFIG.attribution,
+      // 7. OpenFreeMap Vector Street & Place Labels (key-less, watermark-free over aerial imagery)
+      map.addSource(OPENFREEMAP_LABELS_CONFIG.sourceId, {
+        type: 'vector',
+        url: OPENFREEMAP_LABELS_CONFIG.tileJsonUrl,
       });
       map.addLayer({
-        id: STREET_LABELS_CONFIG.layerId,
-        type: 'raster',
-        source: STREET_LABELS_CONFIG.sourceId,
+        id: OPENFREEMAP_LABELS_CONFIG.roadLayerId,
+        type: 'symbol',
+        source: OPENFREEMAP_LABELS_CONFIG.sourceId,
+        'source-layer': 'transportation_name',
+        minzoom: 13,
+        layout: {
+          'symbol-placement': 'line',
+          'text-field': ['coalesce', ['get', 'name:en'], ['get', 'name']],
+          'text-font': OPENFREEMAP_LABELS_CONFIG.font,
+          'text-size': 12,
+          'text-letter-spacing': 0.04,
+        },
         paint: {
-          'raster-opacity': 0.88,
+          'text-color': '#ffffff',
+          'text-halo-color': 'rgba(15, 23, 42, 0.88)',
+          'text-halo-width': 1.8,
+        },
+      });
+      map.addLayer({
+        id: OPENFREEMAP_LABELS_CONFIG.placeLayerId,
+        type: 'symbol',
+        source: OPENFREEMAP_LABELS_CONFIG.sourceId,
+        'source-layer': 'place',
+        minzoom: 10,
+        layout: {
+          'text-field': ['coalesce', ['get', 'name:en'], ['get', 'name']],
+          'text-font': OPENFREEMAP_LABELS_CONFIG.font,
+          'text-size': 13,
+        },
+        paint: {
+          'text-color': '#fef08a',
+          'text-halo-color': 'rgba(15, 23, 42, 0.9)',
+          'text-halo-width': 2,
         },
       });
 
@@ -249,12 +279,12 @@ export const Map2DViewer: React.FC<Map2DViewerProps> = ({
       }
 
       // Interactivity: Panel and Building Hover/Click
-      for (const layerId of ['layer-panels', 'layer-buildings', 'layer-trees']) {
+      for (const layerId of ['layer-panels', 'layer-buildings-target', 'layer-buildings-neighbors', 'layer-trees']) {
         map.on('mousemove', layerId, (ev) => {
           const feat = ev.features?.[0];
           if (feat?.properties) {
             setHoveredInfo({
-              layer: layerId,
+              layer: layerId.startsWith('layer-buildings') ? 'layer-buildings' : layerId,
               ...feat.properties,
             });
             map.getCanvas().style.cursor = 'pointer';
@@ -309,9 +339,14 @@ export const Map2DViewer: React.FC<Map2DViewerProps> = ({
     setVisible((prev) => {
       const next = !prev[key];
       const map = mapRef.current;
-      const layerId = `layer-${key}`;
-      if (map?.getLayer(layerId)) {
-        map.setLayoutProperty(layerId, 'visibility', next ? 'visible' : 'none');
+      const layerIds =
+        key === 'buildings'
+          ? ['layer-buildings-target', 'layer-buildings-neighbors']
+          : [`layer-${key}`];
+      for (const layerId of layerIds) {
+        if (map?.getLayer(layerId)) {
+          map.setLayoutProperty(layerId, 'visibility', next ? 'visible' : 'none');
+        }
       }
       return { ...prev, [key]: next };
     });

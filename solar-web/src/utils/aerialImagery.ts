@@ -71,12 +71,11 @@ export function getAerialImageryConfig(lat: number, lon: number): AerialImageryC
   };
 }
 
-export const STREET_LABELS_CONFIG = {
-  sourceId: 'street-labels-overlay',
-  layerId: 'street-labels-layer',
-  tiles: [
-    'https://basemaps.cartocdn.com/rastertiles/voyager_only_labels/{z}/{x}/{y}@2x.png',
-  ],
-  tileSize: 256,
-  attribution: '&copy; OpenStreetMap &copy; CARTO',
+export const OPENFREEMAP_LABELS_CONFIG = {
+  sourceId: 'openfreemap-vector',
+  roadLayerId: 'openfreemap-road-labels',
+  placeLayerId: 'openfreemap-place-labels',
+  tileJsonUrl: 'https://tiles.openfreemap.org/planet',
+  glyphs: 'https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf',
+  font: ['Noto Sans Regular'] as string[],
 };

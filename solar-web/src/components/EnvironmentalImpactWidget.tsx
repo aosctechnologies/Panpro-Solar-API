@@ -3,10 +3,12 @@ import { Car, Flame, Leaf, Sparkles, Trees } from 'lucide-react';
 
 interface EnvironmentalImpactWidgetProps {
   co2TonnesPerYear: number;
+  capacityKwp?: number;
 }
 
 export const EnvironmentalImpactWidget: React.FC<EnvironmentalImpactWidgetProps> = ({
   co2TonnesPerYear,
+  capacityKwp,
 }) => {
   const lifetime25YrTonnes = Number((co2TonnesPerYear * 25).toFixed(1));
   const treesPlantedAnnual = Math.round(co2TonnesPerYear * 16.5);
@@ -30,7 +32,8 @@ export const EnvironmentalImpactWidget: React.FC<EnvironmentalImpactWidgetProps>
             <span>Environmental Impact &amp; Decarbonization</span>
           </div>
           <p style={{ margin: '2px 0 0', fontSize: 12, color: '#15803d' }}>
-            Tangible greenhouse gas abatement verified for this 43 kWp rooftop installation
+            Tangible greenhouse gas abatement verified for{' '}
+            {capacityKwp ? `this ${capacityKwp} kWp rooftop installation` : 'this rooftop installation'}
           </p>
         </div>
         <div className="badge badge-success" style={{ fontSize: 11.5, fontWeight: 700 }}>

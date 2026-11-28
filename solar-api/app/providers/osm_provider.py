@@ -181,8 +181,18 @@ async def fetch_osm_buildings(
     radius_m: float,
     frame: LocalMetricFrame,
 ) -> tuple[OsmBuilding, list[OsmBuilding]]:
-    """Fetch building footprints globally using Microsoft Global ML Footprints as primary provider."""
-    # 1. Primary: Microsoft Global ML Building Footprints
+    """Fetch building footprints using AU state cadastres, ML footprints, OpenFreeMap, then Overpass."""
+    # 1. Authoritative Australian State Cadastral Building Footprints (ACT, WA)
+    from app.providers.au_building_provider import fetch_au_buildings
+
+    try:
+        target, neighbors = await fetch_au_buildings(lat, lon, radius_m, frame)
+        if target.osm_id != "placeholder-target":
+            return target, neighbors
+    except Exception:
+        pass
+
+    # 2. Microsoft Global ML Building Footprints
     from app.providers.ml_footprint_provider import fetch_ml_buildings
 
     try:

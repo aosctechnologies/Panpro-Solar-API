@@ -24,6 +24,8 @@ class Settings(BaseSettings):
     nominatim_reverse_url: str = "https://nominatim.openstreetmap.org/reverse"
     photon_url: str = "https://photon.komoot.io/api"
     act_address_url: str = "https://services1.arcgis.com/E5n4f1VY84i0xSjy/arcgis/rest/services/ACTGOV_ADDRESSES/FeatureServer/0/query"
+    act_buildings_url: str = "https://services1.arcgis.com/E5n4f1VY84i0xSjy/arcgis/rest/services/ACTGOV_BUILDING_FOOTPRINTS/FeatureServer/0/query"
+    wa_buildings_url: str = "https://services.slip.wa.gov.au/public/rest/services/SLIP_Public_Services/Buildings_and_Structures/MapServer/4/query"
     nsw_address_url: str = "https://portal.spatial.nsw.gov.au/server/rest/services/NSW_Geocoded_Addressing_Theme/FeatureServer/1/query"
     qld_address_url: str = "https://spatial-gis.information.qld.gov.au/arcgis/rest/services/Location/Addressing/MapServer/find"
     national_address_points_url: str = "https://services-ap1.arcgis.com/ypkPEy1AmwPKGNNv/arcgis/rest/services/national_address_points/FeatureServer/0/query"

@@ -11,6 +11,7 @@ export const labelStyle: React.CSSProperties = {
 export const inputStyle: React.CSSProperties = {
   width: '100%',
   height: 42,
+  lineHeight: '40px',
   padding: '0 14px',
   boxSizing: 'border-box',
   borderRadius: 'var(--radius-inputs)',
@@ -20,5 +21,8 @@ export const inputStyle: React.CSSProperties = {
   fontSize: 13.5,
   fontWeight: 400,
   outline: 'none',
+  overflow: 'hidden',
+  textOverflow: 'ellipsis',
+  whiteSpace: 'nowrap',
   transition: 'border-color 300ms ease, box-shadow 300ms ease',
 };

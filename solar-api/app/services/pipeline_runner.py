@@ -134,7 +134,7 @@ async def execute_pipeline(
                 )
 
     height_res = analyze_heights(target, neighbors, grid)
-    facets = detect_roof_facets(target, grid)
+    facets = detect_roof_facets(target, grid, lat=lat)
 
     shadows = simulate_annual_shadows(
         lat=lat,

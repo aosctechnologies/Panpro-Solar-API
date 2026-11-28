@@ -237,7 +237,10 @@ export const QuoteReportPanel: React.FC<QuoteReportPanelProps> = ({
       </div>
 
       {/* Environmental Decarbonization Widget */}
-      <EnvironmentalImpactWidget co2TonnesPerYear={financials.co2_offset_tonnes_per_year} />
+      <EnvironmentalImpactWidget
+        co2TonnesPerYear={financials.co2_offset_tonnes_per_year}
+        capacityKwp={placement.total_capacity_kwp}
+      />
 
       {/* Interactive 100-Panel CAD Directory */}
       <PanelCADTable

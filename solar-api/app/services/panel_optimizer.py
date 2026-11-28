@@ -96,8 +96,8 @@ def optimize_panel_placement(
             )
             continue
 
-        # Align panel grid with the roof ridge/eaves (perpendicular to azimuth)
-        grid_angle = (facet.azimuth_deg - 180.0) % 360.0
+        # Align panel grid with the roof ridge/eaves (rotate azimuth normal to +Y axis)
+        grid_angle = (-facet.azimuth_deg) % 360.0
         specific_yield = estimate_annual_poa_kwh_per_kwp(
             lat=lat,
             lon=lon,

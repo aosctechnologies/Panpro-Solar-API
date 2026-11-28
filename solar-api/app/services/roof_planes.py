@@ -54,20 +54,55 @@ def _fit_plane_lstsq(pts: NDArray[np.float64]) -> tuple[float, float, float]:
     return float(coeffs[0]), float(coeffs[1]), float(coeffs[2])
 
 
+def _dominant_roof_azimuth(polygon: Polygon, lat: float = 0.0) -> float:
+    """Estimate dominant sun-facing roof azimuth (deg clockwise from N) from footprint walls."""
+    try:
+        mrr = polygon.minimum_rotated_rectangle
+        coords = list(mrr.exterior.coords)
+        if len(coords) < 5:
+            return 0.0 if lat < 0 else 180.0
+
+        # Identify longest wall/ridge edge in local (east, north) meters
+        best_len = -1.0
+        best_dx, best_dy = 1.0, 0.0
+        for i in range(4):
+            dx = float(coords[i + 1][0] - coords[i][0])
+            dy = float(coords[i + 1][1] - coords[i][1])
+            seg_len = math.hypot(dx, dy)
+            if seg_len > best_len:
+                best_len = seg_len
+                best_dx, best_dy = dx, dy
+
+        if best_len < 1e-3:
+            return 0.0 if lat < 0 else 180.0
+
+        # Two perpendicular roof slope normals: (-dy, dx) and (dy, -dx)
+        n1 = (-best_dy, best_dx)
+        n2 = (best_dy, -best_dx)
+        # Prefer North-facing (dy > 0) in Southern Hemisphere, South-facing (dy < 0) in Northern
+        chosen = max((n1, n2), key=lambda n: n[1] if lat < 0 else -n[1])
+        az_deg = (math.atan2(chosen[0], chosen[1]) * RAD_TO_DEG) % 360.0
+        return round(az_deg, 1)
+    except Exception:
+        return 0.0 if lat < 0 else 180.0
+
+
 def detect_roof_facets(
     target: OsmBuilding,
     grid: LocalElevationGrid | None,
     min_facet_area_m2: float = 6.0,
     max_facets: int = 6,
+    lat: float = 0.0,
 ) -> list[RoofFacet]:
     """Segment target building roof into planar facets with tilt & azimuth."""
+    default_azimuth = _dominant_roof_azimuth(target.polygon, lat)
     if grid is None:
         return [
             RoofFacet(
                 facet_id="facet-1",
                 polygon=target.polygon,
                 tilt_deg=0.0,
-                azimuth_deg=180.0,
+                azimuth_deg=default_azimuth,
                 mean_height_m=target.height_m,
                 plane_coeffs=(0.0, 0.0, target.height_m),
             )
@@ -81,7 +116,7 @@ def detect_roof_facets(
                 facet_id="facet-1",
                 polygon=target.polygon,
                 tilt_deg=0.0,
-                azimuth_deg=180.0,
+                azimuth_deg=default_azimuth,
                 mean_height_m=target.height_m,
                 plane_coeffs=(0.0, 0.0, target.height_m),
             )
@@ -162,7 +197,7 @@ def detect_roof_facets(
                 facet_id="facet-1",
                 polygon=target.polygon,
                 tilt_deg=0.0,
-                azimuth_deg=180.0,
+                azimuth_deg=default_azimuth,
                 mean_height_m=round(mean_h, 2),
                 plane_coeffs=(0.0, 0.0, mean_h),
             )
