@@ -96,20 +96,20 @@ jobs:
               --region "$AWS_REGION"
           fi
 
-          echo "Ensuring Lambda Function URL is active with CORS..."
+          echo "Ensuring Lambda Function URL is active (CORS delegated to FastAPI)..."
           if ! aws lambda get-function-url-config --function-name "$LAMBDA_FUNCTION" --region "$AWS_REGION" >/dev/null 2>&1; then
             echo "Creating Function URL for Lambda..."
             aws lambda create-function-url-config \
               --function-name "$LAMBDA_FUNCTION" \
               --auth-type NONE \
-              --cors '{"AllowOrigins":["*"],"AllowMethods":["*"],"AllowHeaders":["*"],"MaxAge":86400}' \
+              --cors "{}" \
               --region "$AWS_REGION"
           else
-            echo "Updating existing Function URL with CORS..."
+            echo "Updating existing Function URL (clearing duplicate CORS)..."
             aws lambda update-function-url-config \
               --function-name "$LAMBDA_FUNCTION" \
               --auth-type NONE \
-              --cors '{"AllowOrigins":["*"],"AllowMethods":["*"],"AllowHeaders":["*"],"MaxAge":86400}' \
+              --cors "{}" \
               --region "$AWS_REGION" || true
           fi
 
