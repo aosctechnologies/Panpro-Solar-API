@@ -1,10 +1,8 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Country, State, City } from 'country-state-city';
-import { MapPin, SlidersHorizontal, Play, Search } from 'lucide-react';
-import type { AddressSuggestion, GridPhase, QuoteRequest, RoofMaterial } from '../types/solar';
+import { MapPin, Play, Search } from 'lucide-react';
+import type { AddressSuggestion, QuoteRequest } from '../types/solar';
 import { fetchAddressSuggestions } from '../api/solarClient';
-import { CurrencySelect } from './CurrencySelect';
-import { AuTariffControl, type AppliedTariffSelection } from './AuTariffControl';
 import { DsmUploadCard } from './DsmUploadCard';
 import { inputStyle, labelStyle } from '../styles/formStyles';
 
@@ -60,25 +58,6 @@ export const SiteInputPanel: React.FC<SiteInputPanelProps> = ({ loading, onSubmi
   // Optional DSM upload
   const [dsmId, setDsmId] = useState<string | undefined>(undefined);
   const [uploadingDsm, setUploadingDsm] = useState(false);
-
-  // Quotation & engineering parameters
-  const [showAdvanced, setShowAdvanced] = useState(true);
-  const [monthlyKwh, setMonthlyKwh] = useState('550');
-  const [electricityRate, setElectricityRate] = useState('0.28');
-  const [feedInTariff, setFeedInTariff] = useState('0.07');
-  const [tariffMeta, setTariffMeta] = useState<{
-    planId: string;
-    sourceLabel: string;
-    dailySupplyCharge?: number;
-  } | null>(null);
-  const [currency, setCurrency] = useState('AUD');
-  const [roofMaterial, setRoofMaterial] = useState<RoofMaterial>('tile');
-  const [gridPhase, setGridPhase] = useState<GridPhase>('single');
-  const [includeBattery, setIncludeBattery] = useState(false);
-  const [batteryKwh, setBatteryKwh] = useState('10');
-  const [incentiveAmount, setIncentiveAmount] = useState('0');
-  const [minSolarAccess, setMinSolarAccess] = useState('0.55');
-  const [panelWatts, setPanelWatts] = useState('430');
 
   useEffect(() => {
     if (mode !== 'address') return;
@@ -196,16 +175,6 @@ export const SiteInputPanel: React.FC<SiteInputPanelProps> = ({ loading, onSubmi
     }
   }
 
-  function handleApplyTariff(sel: AppliedTariffSelection) {
-    setElectricityRate(sel.electricityRate);
-    setFeedInTariff(sel.feedInTariff);
-    setTariffMeta({
-      planId: sel.planId,
-      sourceLabel: sel.sourceLabel,
-      dailySupplyCharge: sel.dailySupplyCharge,
-    });
-  }
-
   function buildFullAddress(): string {
     const parts = [address.trim()];
     const lower = address.toLowerCase();
@@ -236,22 +205,19 @@ export const SiteInputPanel: React.FC<SiteInputPanelProps> = ({ loading, onSubmi
       radius_m: 55,
       panel_width_m: 1.134,
       panel_height_m: 1.722,
-      panel_watts: Number(panelWatts) || 430,
+      panel_watts: 430,
       setback_m: 0.5,
-      min_solar_access: Number(minSolarAccess) || 0.7,
+      min_solar_access: 0.55,
       system_losses: 0.14,
-      monthly_consumption_kwh: monthlyKwh ? Number(monthlyKwh) : undefined,
-      electricity_rate: Number(electricityRate) || 0.22,
-      feed_in_tariff: Number(feedInTariff) || 0.08,
-      daily_supply_charge: tariffMeta?.dailySupplyCharge,
-      tariff_plan_id: tariffMeta?.planId,
-      tariff_source: tariffMeta?.sourceLabel,
-      currency: currency.trim() || 'USD',
-      roof_material: roofMaterial,
-      grid_phase: gridPhase,
-      include_battery: includeBattery,
-      battery_kwh: includeBattery ? Number(batteryKwh) || 10 : 0,
-      incentive_amount: Number(incentiveAmount) || 0,
+      monthly_consumption_kwh: 550,
+      electricity_rate: 0.28,
+      feed_in_tariff: 0.07,
+      currency: 'AUD',
+      roof_material: 'tile',
+      grid_phase: 'single',
+      include_battery: false,
+      battery_kwh: 0,
+      incentive_amount: 0,
     };
     onSubmit(req);
   }
@@ -492,146 +458,6 @@ export const SiteInputPanel: React.FC<SiteInputPanelProps> = ({ loading, onSubmi
       {/* Optional DSM GeoTIFF Upload */}
       <DsmUploadCard onDsmReady={setDsmId} onUploadingChange={setUploadingDsm} />
 
-      {/* Collapsible Quotation & Engineering Parameters */}
-      <div>
-        <button
-          type="button"
-          onClick={() => setShowAdvanced((v) => !v)}
-          style={{
-            width: '100%',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            background: 'none',
-            border: 'none',
-            padding: '4px 0',
-            cursor: 'pointer',
-            color: 'var(--text-primary)',
-            fontWeight: 600,
-            fontSize: 13,
-          }}
-        >
-          <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-            <SlidersHorizontal size={14} color="var(--text-secondary)" />
-            Quotation &amp; System Parameters
-          </span>
-          <span style={{ fontSize: 11, color: 'var(--text-muted)' }}>
-            {showAdvanced ? 'Hide' : 'Show'}
-          </span>
-        </button>
-
-        {showAdvanced && (
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginTop: 8 }}>
-            <div>
-              <label htmlFor="q-kwh" style={labelStyle}>Monthly Usage (kWh)</label>
-              <input id="q-kwh" type="number" min={1} value={monthlyKwh} onChange={(e) => setMonthlyKwh(e.target.value)} style={inputStyle} />
-            </div>
-            <div>
-              <label htmlFor="q-cur" style={labelStyle}>Currency</label>
-              <CurrencySelect id="q-cur" value={currency} onChange={setCurrency} />
-            </div>
-            <AuTariffControl
-              active={
-                mode === 'address'
-                  ? countryCode === 'AU'
-                  : Number(lat) >= -45 && Number(lat) <= -8 && Number(lon) >= 110 && Number(lon) <= 156
-              }
-              state={
-                mode === 'address'
-                  ? selectedState?.isoCode || selectedState?.name || selectedCoords?.state || undefined
-                  : undefined
-              }
-              city={mode === 'address' ? cityName || undefined : undefined}
-              postcode={mode === 'address' ? selectedCoords?.postcode : undefined}
-              lat={mode === 'coords' ? Number(lat) : selectedCoords?.lat}
-              lon={mode === 'coords' ? Number(lon) : selectedCoords?.lon}
-              onApplyTariff={handleApplyTariff}
-              inputStyle={inputStyle}
-              labelStyle={labelStyle}
-            />
-            <div>
-              <label htmlFor="q-rate" style={labelStyle}>Import Rate (/kWh)</label>
-              <input
-                id="q-rate"
-                type="number"
-                step="0.0001"
-                min={0.01}
-                value={electricityRate}
-                onChange={(e) => {
-                  setElectricityRate(e.target.value);
-                  setTariffMeta(null);
-                }}
-                style={inputStyle}
-              />
-            </div>
-            <div>
-              <label htmlFor="q-fit" style={labelStyle}>Feed-in Rate (/kWh)</label>
-              <input
-                id="q-fit"
-                type="number"
-                step="0.0001"
-                min={0}
-                value={feedInTariff}
-                onChange={(e) => {
-                  setFeedInTariff(e.target.value);
-                  setTariffMeta(null);
-                }}
-                style={inputStyle}
-              />
-            </div>
-            <div>
-              <label htmlFor="q-roof" style={labelStyle}>Roof Material</label>
-              <select id="q-roof" value={roofMaterial} onChange={(e) => setRoofMaterial(e.target.value as RoofMaterial)} style={inputStyle}>
-                <option value="tile">Tile</option>
-                <option value="metal">Metal</option>
-                <option value="shingle">Shingle</option>
-                <option value="flat_concrete">Flat Concrete</option>
-              </select>
-            </div>
-            <div>
-              <label htmlFor="q-phase" style={labelStyle}>Grid Phase</label>
-              <select id="q-phase" value={gridPhase} onChange={(e) => setGridPhase(e.target.value as GridPhase)} style={inputStyle}>
-                <option value="single">Single Phase</option>
-                <option value="three">Three Phase</option>
-              </select>
-            </div>
-            <div>
-              <label htmlFor="q-watts" style={labelStyle}>Panel Watts (W)</label>
-              <input id="q-watts" type="number" min={100} max={1000} value={panelWatts} onChange={(e) => setPanelWatts(e.target.value)} style={inputStyle} />
-            </div>
-            <div>
-              <label htmlFor="q-shade" style={labelStyle}>Min Solar Access</label>
-              <input id="q-shade" type="number" step="0.05" min={0.1} max={1} value={minSolarAccess} onChange={(e) => setMinSolarAccess(e.target.value)} style={inputStyle} />
-            </div>
-            <div>
-              <label htmlFor="q-inc" style={labelStyle}>Incentive / Rebate</label>
-              <input id="q-inc" type="number" min={0} value={incentiveAmount} onChange={(e) => setIncentiveAmount(e.target.value)} style={inputStyle} />
-            </div>
-            <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'flex-end' }}>
-              <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, fontWeight: 600, cursor: 'pointer', paddingBottom: 6 }}>
-                <input
-                  type="checkbox"
-                  checked={includeBattery}
-                  onChange={(e) => setIncludeBattery(e.target.checked)}
-                />
-                Include Battery ({batteryKwh} kWh)
-              </label>
-              {includeBattery && (
-                <input
-                  aria-label="Battery kWh"
-                  type="number"
-                  min={2}
-                  max={100}
-                  value={batteryKwh}
-                  onChange={(e) => setBatteryKwh(e.target.value)}
-                  style={inputStyle}
-                />
-              )}
-            </div>
-          </div>
-        )}
-      </div>
-
       <button
         type="submit"
         className="btn btn-primary"
@@ -639,7 +465,7 @@ export const SiteInputPanel: React.FC<SiteInputPanelProps> = ({ loading, onSubmi
         style={{ width: '100%', padding: '13px 24px', fontSize: 14, fontWeight: 400 }}
       >
         <Play size={15} />
-        {loading ? 'analyzing site & generating quote...' : 'Analyze Site & Generate Quote'}
+        {loading ? 'Analyzing site...' : 'Analyze Site'}
       </button>
     </form>
   );

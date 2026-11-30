@@ -121,7 +121,7 @@ describe('Panpro Solar API Frontend', () => {
     const addrInput = screen.getByLabelText(/Full Street Address/i);
     fireEvent.change(addrInput, { target: { value: '17 Swanson Ct, Belconnen ACT' } });
 
-    fireEvent.click(screen.getByRole('button', { name: /Analyze Site & Generate Quote/i }));
+    fireEvent.click(screen.getByRole('button', { name: /^Analyze Site$/i }));
 
     await waitFor(() => {
       expect(screen.getByTestId('mock-2d-map')).toBeTruthy();
@@ -142,7 +142,7 @@ describe('Panpro Solar API Frontend', () => {
     const addrInput = screen.getByLabelText(/Full Street Address/i);
     fireEvent.change(addrInput, { target: { value: 'Unknown Street' } });
 
-    fireEvent.click(screen.getByRole('button', { name: /Analyze Site & Generate Quote/i }));
+    fireEvent.click(screen.getByRole('button', { name: /^Analyze Site$/i }));
 
     await waitFor(() => {
       expect(screen.getByRole('alert').textContent).toContain('Geocoding failed');
@@ -168,7 +168,7 @@ describe('Panpro Solar API Frontend', () => {
     });
 
     fireEvent.click(screen.getByText('17 Swanson Ct, Belconnen ACT 2617, Australia'));
-    fireEvent.click(screen.getByRole('button', { name: /Analyze Site & Generate Quote/i }));
+    fireEvent.click(screen.getByRole('button', { name: /^Analyze Site$/i }));
 
     await waitFor(() => {
       expect(quoteSpy).toHaveBeenCalled();
