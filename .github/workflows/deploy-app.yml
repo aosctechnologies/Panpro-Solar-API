@@ -94,27 +94,40 @@ jobs:
             aws lambda wait function-active-v2 \
               --function-name "$LAMBDA_FUNCTION" \
               --region "$AWS_REGION"
+          fi
 
+          echo "Ensuring Lambda Function URL is active with CORS..."
+          if ! aws lambda get-function-url-config --function-name "$LAMBDA_FUNCTION" --region "$AWS_REGION" >/dev/null 2>&1; then
+            echo "Creating Function URL for Lambda..."
             aws lambda create-function-url-config \
               --function-name "$LAMBDA_FUNCTION" \
               --auth-type NONE \
-              --region "$AWS_REGION" || true
-
-            aws lambda add-permission \
+              --cors '{"AllowOrigins":["*"],"AllowMethods":["*"],"AllowHeaders":["*"],"MaxAge":86400}' \
+              --region "$AWS_REGION"
+          else
+            echo "Updating existing Function URL with CORS..."
+            aws lambda update-function-url-config \
               --function-name "$LAMBDA_FUNCTION" \
-              --statement-id FunctionURLAllowPublicAccess \
-              --action lambda:InvokeFunctionUrl \
-              --principal "*" \
-              --function-url-auth-type NONE \
-              --region "$AWS_REGION" || true
-
-            aws lambda add-permission \
-              --function-name "$LAMBDA_FUNCTION" \
-              --statement-id FunctionURLAllowPublicInvoke \
-              --action lambda:InvokeFunction \
-              --principal "*" \
+              --auth-type NONE \
+              --cors '{"AllowOrigins":["*"],"AllowMethods":["*"],"AllowHeaders":["*"],"MaxAge":86400}' \
               --region "$AWS_REGION" || true
           fi
+
+          echo "Ensuring public access permissions..."
+          aws lambda add-permission \
+            --function-name "$LAMBDA_FUNCTION" \
+            --statement-id FunctionURLAllowPublicAccess \
+            --action lambda:InvokeFunctionUrl \
+            --principal "*" \
+            --function-url-auth-type NONE \
+            --region "$AWS_REGION" 2>/dev/null || true
+
+          aws lambda add-permission \
+            --function-name "$LAMBDA_FUNCTION" \
+            --statement-id FunctionURLAllowPublicInvoke \
+            --action lambda:InvokeFunction \
+            --principal "*" \
+            --region "$AWS_REGION" 2>/dev/null || true
 
       - name: Retrieve Live API Endpoint
         id: get-endpoint
@@ -128,6 +141,10 @@ jobs:
           # Strip trailing slash
           CLEAN_URL="${RAW_URL%/}"
           echo "Live API URL: $CLEAN_URL"
+          if [ -z "$CLEAN_URL" ] || [ "$CLEAN_URL" = "None" ]; then
+            echo "::error::Failed to retrieve a valid Lambda Function URL! Aborting deployment."
+            exit 1
+          fi
           echo "api_url=$CLEAN_URL" >> $GITHUB_OUTPUT
 
   # =========================================================================
@@ -169,6 +186,10 @@ jobs:
           VITE_API_BASE_URL: ${{ needs.deploy-api.outputs.api_url }}
         run: |
           echo "Compiling frontend with VITE_API_BASE_URL=$VITE_API_BASE_URL"
+          if [ -z "$VITE_API_BASE_URL" ] || [ "$VITE_API_BASE_URL" = "None" ]; then
+            echo "::error::VITE_API_BASE_URL is empty! Frontend cannot be deployed without an API endpoint."
+            exit 1
+          fi
           npm run build
 
       - name: Deploy Static Assets to Amazon S3
