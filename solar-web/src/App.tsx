@@ -29,6 +29,7 @@ export const App: React.FC = () => {
   const [selectedPanelId, setSelectedPanelId] = useState<string | null>(null);
   const [exclusions, setExclusions] = useState<[number, number][][]>([]);
   const [customFootprint, setCustomFootprint] = useState<[number, number][] | null>(null);
+  const [nudgeOffset, setNudgeOffset] = useState<{ east: number; north: number }>({ east: 0, north: 0 });
   const abortRef = useRef<AbortController | null>(null);
 
   async function runAnalysis(req: QuoteRequest) {
@@ -108,6 +109,29 @@ export const App: React.FC = () => {
       const { custom_footprint: _, ...rest } = lastReq;
       runAnalysis(rest as QuoteRequest);
     }
+  }
+
+  function handleSelectBuilding(buildingId: string) {
+    if (!lastReq) return;
+    setNudgeOffset({ east: 0, north: 0 });
+    runAnalysis({
+      ...lastReq,
+      target_building_id: buildingId,
+      nudge_east_m: 0,
+      nudge_north_m: 0,
+    });
+  }
+
+  function handleNudge(deltaEastM: number, deltaNorthM: number) {
+    if (!lastReq) return;
+    const nextEast = Math.round((nudgeOffset.east + deltaEastM) * 10) / 10;
+    const nextNorth = Math.round((nudgeOffset.north + deltaNorthM) * 10) / 10;
+    setNudgeOffset({ east: nextEast, north: nextNorth });
+    runAnalysis({
+      ...lastReq,
+      nudge_east_m: nextEast,
+      nudge_north_m: nextNorth,
+    });
   }
 
   function handlePrint() {
@@ -314,6 +338,9 @@ export const App: React.FC = () => {
                       customFootprint={customFootprint}
                       onSaveCustomFootprint={handleSaveCustomFootprint}
                       onResetCustomFootprint={handleResetCustomFootprint}
+                      onSelectBuilding={handleSelectBuilding}
+                      onNudge={handleNudge}
+                      nudgeOffset={nudgeOffset}
                     />
                   )}
 
@@ -332,6 +359,9 @@ export const App: React.FC = () => {
                           onAddExclusion={handleAddExclusion}
                           exclusions={exclusions}
                           onClearExclusions={handleClearExclusions}
+                          onSelectBuilding={handleSelectBuilding}
+                          onNudge={handleNudge}
+                          nudgeOffset={nudgeOffset}
                         />
                       </div>
                       <div style={{ height: '100%' }}>

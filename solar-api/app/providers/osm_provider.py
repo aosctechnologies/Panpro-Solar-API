@@ -149,30 +149,9 @@ def parse_overpass_buildings(
         bldg_name = str(tags.get("name")) if tags.get("name") else None
         candidates.append((str(wid), poly, _parse_height_m(tags), dist, bldg_name))
 
-    candidates.sort(key=lambda item: item[3])
+    from app.providers.building_selector import select_primary_dwelling
 
-    target: OsmBuilding | None = None
-    neighbors: list[OsmBuilding] = []
-
-    if candidates and candidates[0][3] <= HOME_MATCH_MAX_M:
-        tid, tpoly, th, _, tname = candidates[0]
-        target = OsmBuilding(osm_id=tid, polygon=tpoly, height_m=th, is_target=True, name=tname)
-        for oid, poly, h, _, oname in candidates[1:]:
-            neighbors.append(OsmBuilding(osm_id=oid, polygon=poly, height_m=h, is_target=False, name=oname))
-    else:
-        # Placeholder 10m x 10m footprint at origin when OSM has no building at coordinate
-        half = 5.0
-        placeholder = Polygon([(-half, -half), (half, -half), (half, half), (-half, half)])
-        target = OsmBuilding(
-            osm_id="placeholder-target",
-            polygon=placeholder,
-            height_m=DEFAULT_BUILDING_HEIGHT_M,
-            is_target=True,
-        )
-        for oid, poly, h, _, oname in candidates:
-            neighbors.append(OsmBuilding(osm_id=oid, polygon=poly, height_m=h, is_target=False, name=oname))
-
-    return target, neighbors
+    return select_primary_dwelling(candidates)
 
 
 async def fetch_osm_buildings(
@@ -180,6 +159,7 @@ async def fetch_osm_buildings(
     lon: float,
     radius_m: float,
     frame: LocalMetricFrame,
+    target_building_id: str | None = None,
 ) -> tuple[OsmBuilding, list[OsmBuilding]]:
     """Fetch building footprints using AU state cadastres, ML footprints, OpenFreeMap, then Overpass."""
     # 1. Universal Microsoft Global ML + Overture Maps Building Footprints (Australia-wide & Global)
@@ -187,7 +167,7 @@ async def fetch_osm_buildings(
     from app.providers.ml_footprint_provider import fetch_ml_buildings
 
     try:
-        target, neighbors = await fetch_ml_buildings(lat, lon, radius_m, frame)
+        target, neighbors = await fetch_ml_buildings(lat, lon, radius_m, frame, target_building_id=target_building_id)
         if target.osm_id != "placeholder-target":
             return target, neighbors
     except Exception:
@@ -197,8 +177,8 @@ async def fetch_osm_buildings(
     from app.providers.au_building_provider import fetch_au_buildings
 
     try:
-        target, neighbors = await fetch_au_buildings(lat, lon, radius_m, frame)
-        if target.osm_id != "placeholder-target" and float(target.polygon.distance(Point(0.0, 0.0))) <= 22.0:
+        target, neighbors = await fetch_au_buildings(lat, lon, radius_m, frame, target_building_id=target_building_id)
+        if target.osm_id != "placeholder-target" and float(target.polygon.distance(Point(0.0, 0.0))) <= 32.0:
             return target, neighbors
     except Exception:
         pass

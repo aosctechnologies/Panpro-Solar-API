@@ -51,6 +51,9 @@ export interface QuoteRequest {
   tariff_source?: string;
   currency: string;
   roof_material?: RoofMaterial;
+  target_building_id?: string;
+  nudge_east_m?: number;
+  nudge_north_m?: number;
   grid_phase: GridPhase;
   include_battery: boolean;
   battery_kwh: number;

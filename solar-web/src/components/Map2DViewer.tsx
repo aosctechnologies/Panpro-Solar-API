@@ -4,6 +4,10 @@ import 'maplibre-gl/dist/maplibre-gl.css';
 import type { QuoteResponseData } from '../types/solar';
 import { Map2DToolbar, type LayerKey } from './Map2DToolbar';
 import { getAerialImageryConfig, OPENFREEMAP_LABELS_CONFIG } from '../utils/aerialImagery';
+import { collectBounds, HEATMAP_COLOR_EXPRESSION } from './map2dHelpers';
+import { SelectedEntityCard } from './SelectedEntityCard';
+import { Map2DLegend } from './Map2DLegend';
+import { degreesToMeters, translateFeatureCollection } from '../utils/geoTranslation';
 
 interface Map2DViewerProps {
   data: QuoteResponseData;
@@ -16,25 +20,9 @@ interface Map2DViewerProps {
   customFootprint?: [number, number][] | null;
   onSaveCustomFootprint?: (polygon: [number, number][]) => void;
   onResetCustomFootprint?: () => void;
-}
-
-function collectBounds(data: QuoteResponseData): maplibregl.LngLatBounds | null {
-  const bounds = new maplibregl.LngLatBounds();
-  let hasPoint = false;
-
-  const walk = (coords: unknown) => {
-    if (!Array.isArray(coords) || coords.length === 0) return;
-    if (typeof coords[0] === 'number' && typeof coords[1] === 'number') {
-      bounds.extend([coords[0], coords[1]]);
-      hasPoint = true;
-      return;
-    }
-    for (const item of coords) walk(item);
-  };
-
-  for (const f of data.geojson.buildings.features) walk(f.geometry.coordinates);
-  for (const f of data.geojson.panels.features) walk(f.geometry.coordinates);
-  return hasPoint ? bounds : null;
+  onSelectBuilding?: (buildingId: string) => void;
+  onNudge?: (deltaEastM: number, deltaNorthM: number) => void;
+  nudgeOffset?: { east: number; north: number };
 }
 
 export const Map2DViewer: React.FC<Map2DViewerProps> = ({
@@ -48,6 +36,9 @@ export const Map2DViewer: React.FC<Map2DViewerProps> = ({
   customFootprint = null,
   onSaveCustomFootprint,
   onResetCustomFootprint,
+  onSelectBuilding,
+  onNudge,
+  nudgeOffset,
 }) => {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
@@ -61,6 +52,14 @@ export const Map2DViewer: React.FC<Map2DViewerProps> = ({
   const markersRef = useRef<maplibregl.Marker[]>([]);
   const editCoordsRef = useRef<[number, number][]>([]);
   editCoordsRef.current = editCoords;
+
+  // Align / Drag Blueprint mode
+  const [alignMode, setAlignMode] = useState(false);
+  const alignRef = useRef(false);
+  alignRef.current = alignMode;
+  const isDraggingBlueprintRef = useRef(false);
+  const dragStartCoordsRef = useRef<{ lng: number; lat: number } | null>(null);
+  const currentDragDeltaRef = useRef<{ dLng: number; dLat: number }>({ dLng: 0, dLat: 0 });
 
   const [visible, setVisible] = useState<Record<LayerKey, boolean>>({
     buildings: true,
@@ -185,37 +184,29 @@ export const Map2DViewer: React.FC<Map2DViewerProps> = ({
         },
       });
 
-      // 5. Usable Area Polygon
+      // 5. Usable Area Polygon (elevated onto rooftop)
       map.addLayer({
         id: 'layer-usable_area',
-        type: 'fill',
+        type: 'fill-extrusion',
         source: 'src-usable-area',
         paint: {
-          'fill-color': '#0284c7',
-          'fill-opacity': 0.22,
-          'fill-outline-color': '#0284c7',
+          'fill-extrusion-color': '#0284c7',
+          'fill-extrusion-base': ['coalesce', ['get', 'height_m'], 5.0],
+          'fill-extrusion-height': ['+', ['coalesce', ['get', 'height_m'], 5.0], 0.05],
+          'fill-extrusion-opacity': 0.30,
         },
       });
 
-      // 6. Solar Panels (Heatmap color ramp based on solar_access)
-      const heatmapColorExpression: maplibregl.ExpressionSpecification = [
-        'interpolate',
-        ['linear'],
-        ['coalesce', ['get', 'solar_access'], 0.62],
-        0.56, '#ea580c', // Deep orange for lowest solar access (~56%)
-        0.61, '#f59e0b', // Amber (~61%)
-        0.65, '#eab308', // Gold (~65%)
-        0.68, '#84cc16', // Bright lime-green for highest solar access (>68%)
-      ];
-
+      // 6. Solar Panels (Heatmap color ramp elevated on rooftop extrusion)
       map.addLayer({
         id: 'layer-panels',
-        type: 'fill',
+        type: 'fill-extrusion',
         source: 'src-panels',
         paint: {
-          'fill-color': colorMode === 'heatmap' ? heatmapColorExpression : '#1d4ed8',
-          'fill-opacity': 0.92,
-          'fill-outline-color': '#0f172a',
+          'fill-extrusion-color': colorMode === 'heatmap' ? HEATMAP_COLOR_EXPRESSION : '#1d4ed8',
+          'fill-extrusion-base': ['+', ['coalesce', ['get', 'height_m'], 5.0], 0.06],
+          'fill-extrusion-height': ['+', ['coalesce', ['get', 'height_m'], 5.0], 0.18],
+          'fill-extrusion-opacity': 0.96,
         },
       });
 
@@ -316,8 +307,63 @@ export const Map2DViewer: React.FC<Map2DViewerProps> = ({
       }
 
       // Interactivity: Panel and Building Hover/Click
+      const targetBlueprintLayers = ['layer-buildings-target', 'layer-panels', 'layer-usable_area'];
+
+      // Mouse down on target blueprint starts drag when alignMode is active
+      for (const tLayer of targetBlueprintLayers) {
+        map.on('mousedown', tLayer, (ev) => {
+          if (!alignRef.current) return;
+          ev.preventDefault();
+          isDraggingBlueprintRef.current = true;
+          dragStartCoordsRef.current = { lng: ev.lngLat.lng, lat: ev.lngLat.lat };
+          currentDragDeltaRef.current = { dLng: 0, dLat: 0 };
+          map.dragPan.disable();
+          map.getCanvas().style.cursor = 'grabbing';
+        });
+      }
+
+      // Real-time 60fps translation during mousemove
+      map.on('mousemove', (ev) => {
+        if (!isDraggingBlueprintRef.current || !dragStartCoordsRef.current) return;
+        const dLng = ev.lngLat.lng - dragStartCoordsRef.current.lng;
+        const dLat = ev.lngLat.lat - dragStartCoordsRef.current.lat;
+        currentDragDeltaRef.current = { dLng, dLat };
+
+        const movedB = translateFeatureCollection(data.geojson.buildings, dLng, dLat, (f) => f.properties?.role === 'target');
+        const movedP = translateFeatureCollection(data.geojson.panels, dLng, dLat);
+        const movedU = translateFeatureCollection(data.geojson.usable_area, dLng, dLat);
+        const movedF = translateFeatureCollection(data.geojson.roof_facets, dLng, dLat);
+
+        (map.getSource('src-buildings') as maplibregl.GeoJSONSource)?.setData(movedB as never);
+        (map.getSource('src-panels') as maplibregl.GeoJSONSource)?.setData(movedP as never);
+        (map.getSource('src-usable-area') as maplibregl.GeoJSONSource)?.setData(movedU as never);
+        (map.getSource('src-roof-facets') as maplibregl.GeoJSONSource)?.setData(movedF as never);
+      });
+
+      // Mouse up settles the drag and triggers onNudge
+      map.on('mouseup', () => {
+        if (!isDraggingBlueprintRef.current) return;
+        isDraggingBlueprintRef.current = false;
+        map.dragPan.enable();
+        map.getCanvas().style.cursor = alignRef.current ? 'grab' : '';
+
+        const { dLng, dLat } = currentDragDeltaRef.current;
+        if (Math.abs(dLng) > 1e-7 || Math.abs(dLat) > 1e-7) {
+          const { dEastM, dNorthM } = degreesToMeters(dLng, dLat, data.location.lat);
+          onNudge?.(dEastM, dNorthM);
+        }
+      });
+
       for (const layerId of ['layer-panels', 'layer-buildings-target', 'layer-buildings-neighbors', 'layer-trees']) {
         map.on('mousemove', layerId, (ev) => {
+          if (isDraggingBlueprintRef.current) {
+            map.getCanvas().style.cursor = 'grabbing';
+            return;
+          }
+          if (alignRef.current && targetBlueprintLayers.includes(layerId)) {
+            map.getCanvas().style.cursor = 'grab';
+            return;
+          }
           const feat = ev.features?.[0];
           if (feat?.properties) {
             setHoveredInfo({
@@ -330,15 +376,20 @@ export const Map2DViewer: React.FC<Map2DViewerProps> = ({
 
         map.on('mouseleave', layerId, () => {
           setHoveredInfo(null);
-          map.getCanvas().style.cursor = '';
+          map.getCanvas().style.cursor = alignRef.current ? 'grab' : '';
         });
 
         map.on('click', layerId, (ev) => {
+          if (alignRef.current) return;
           const feat = ev.features?.[0];
           if (feat?.properties) {
             setSelectedInfo(feat.properties);
             if (layerId === 'layer-panels' && feat.properties.panel_id) {
               onSelectPanel?.(String(feat.properties.panel_id));
+            }
+            if (layerId === 'layer-buildings-neighbors' && (feat.properties.building_id || feat.properties.osm_id)) {
+              const bId = String(feat.properties.building_id || feat.properties.osm_id);
+              onSelectBuilding?.(bId);
             }
           }
         });
@@ -357,19 +408,11 @@ export const Map2DViewer: React.FC<Map2DViewerProps> = ({
     const map = mapRef.current;
     if (!map || !map.getLayer('layer-panels')) return;
 
-    if (colorMode === 'heatmap') {
-      map.setPaintProperty('layer-panels', 'fill-color', [
-        'interpolate',
-        ['linear'],
-        ['coalesce', ['get', 'solar_access'], 0.62],
-        0.56, '#ea580c',
-        0.61, '#f59e0b',
-        0.65, '#eab308',
-        0.68, '#84cc16',
-      ]);
-    } else {
-      map.setPaintProperty('layer-panels', 'fill-color', '#1d4ed8');
-    }
+    map.setPaintProperty(
+      'layer-panels',
+      'fill-extrusion-color',
+      colorMode === 'heatmap' ? HEATMAP_COLOR_EXPRESSION : '#1d4ed8'
+    );
   }, [colorMode]);
 
   function toggleLayer(key: LayerKey) {
@@ -681,6 +724,14 @@ export const Map2DViewer: React.FC<Map2DViewerProps> = ({
         onCancelEditRoof={handleCancelEditRoof}
         hasCustomFootprint={Boolean(customFootprint)}
         onResetCustomFootprint={handleResetCustom}
+        alignMode={alignMode}
+        onToggleAlignMode={() => setAlignMode((v) => !v)}
+        onResetNudge={
+          nudgeOffset && (nudgeOffset.east !== 0 || nudgeOffset.north !== 0)
+            ? () => onNudge?.(-nudgeOffset.east, -nudgeOffset.north)
+            : undefined
+        }
+        nudgeOffset={nudgeOffset}
       />
 
       {/* Interactive Roof Boundary Editor Nudge HUD */}
@@ -753,42 +804,35 @@ export const Map2DViewer: React.FC<Map2DViewerProps> = ({
         </div>
       )}
 
-      {/* Solar Heatmap Legend (Bottom Right) */}
-      {colorMode === 'heatmap' && (
+      {/* Floating Blueprint Drag Helper Banner */}
+      {alignMode && (
         <div
           style={{
             position: 'absolute',
-            bottom: 12,
-            right: 12,
-            background: 'rgba(15, 23, 42, 0.90)',
-            color: '#f8fafc',
-            padding: '6px 10px',
-            borderRadius: 8,
-            fontSize: 11,
-            display: 'flex',
-            flexDirection: 'column',
-            gap: 4,
+            top: 54,
+            left: '50%',
+            transform: 'translateX(-50%)',
+            background: 'rgba(30, 58, 138, 0.94)',
+            color: '#ffffff',
+            padding: '6px 16px',
+            borderRadius: 20,
+            fontSize: 12,
+            fontWeight: 500,
             boxShadow: 'var(--shadow-md)',
-            zIndex: 10,
+            zIndex: 12,
+            pointerEvents: 'none',
+            display: 'flex',
+            alignItems: 'center',
+            gap: 6,
+            backdropFilter: 'blur(4px)',
           }}
         >
-          <div style={{ fontWeight: 600, fontSize: 10.5, color: '#94a3b8' }}>
-            Solar Access Irradiance
-          </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-            <span style={{ color: '#ea580c', fontWeight: 600 }}>56%</span>
-            <div
-              style={{
-                width: 90,
-                height: 7,
-                borderRadius: 4,
-                background: 'linear-gradient(to right, #ea580c, #f59e0b, #eab308, #84cc16)',
-              }}
-            />
-            <span style={{ color: '#84cc16', fontWeight: 600 }}>69%+</span>
-          </div>
+          <span>Click &amp; drag the blue blueprint over the roof to align</span>
         </div>
       )}
+
+      {/* Solar Heatmap Legend & Imagery Attribution */}
+      <Map2DLegend colorMode={colorMode} providerName={imageryConfig.providerName} />
 
       {/* Real-time Hover Inspector Floating Badge */}
       {hoveredInfo && (
@@ -840,69 +884,12 @@ export const Map2DViewer: React.FC<Map2DViewerProps> = ({
       )}
 
       {/* Selected Feature Modal / Detail Card */}
-      {selectedInfo && (
-        <div
-          style={{
-            position: 'absolute',
-            top: 56,
-            left: 10,
-            background: 'rgba(255, 255, 255, 0.97)',
-            color: 'var(--text-primary)',
-            padding: '10px 14px',
-            borderRadius: 8,
-            fontSize: 12,
-            boxShadow: 'var(--shadow-md)',
-            border: '1px solid var(--border-subtle)',
-            zIndex: 15,
-            minWidth: 220,
-          }}
-          className="tabular-nums"
-        >
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
-            <strong style={{ fontSize: 13 }}>Selected Entity</strong>
-            <button
-              type="button"
-              onClick={() => setSelectedInfo(null)}
-              style={{
-                background: 'none',
-                border: 'none',
-                color: 'var(--text-muted)',
-                cursor: 'pointer',
-                fontSize: 14,
-                lineHeight: 1,
-              }}
-            >
-              &times;
-            </button>
-          </div>
-          {Object.entries(selectedInfo).map(([k, v]) => (
-            <div key={k} style={{ display: 'flex', justifyContent: 'space-between', gap: 10, padding: '2px 0' }}>
-              <span style={{ color: 'var(--text-secondary)' }}>{k}:</span>
-              <strong>{String(v)}</strong>
-            </div>
-          ))}
-        </div>
-      )}
+      <SelectedEntityCard
+        info={selectedInfo}
+        onClose={() => setSelectedInfo(null)}
+        onSelectBuilding={onSelectBuilding}
+      />
 
-      {/* Active Aerial Imagery & Map Labels Provider Attribution */}
-      <div
-        style={{
-          position: 'absolute',
-          bottom: 10,
-          right: 10,
-          background: 'rgba(15, 23, 42, 0.78)',
-          color: '#cbd5e1',
-          fontSize: 10.5,
-          padding: '4px 9px',
-          borderRadius: 4,
-          zIndex: 10,
-          pointerEvents: 'none',
-          backdropFilter: 'blur(4px)',
-          border: '1px solid rgba(255, 255, 255, 0.12)',
-        }}
-      >
-        Aerial: <strong style={{ color: '#ffffff' }}>{imageryConfig.providerName}</strong>
-      </div>
     </div>
   );
 };

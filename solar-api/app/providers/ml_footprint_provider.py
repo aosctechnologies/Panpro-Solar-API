@@ -384,6 +384,7 @@ async def fetch_ml_buildings(
     lon: float,
     radius_m: float,
     frame: LocalMetricFrame,
+    target_building_id: str | None = None,
 ) -> tuple[OsmBuilding, list[OsmBuilding]]:
     """Fetch global Microsoft ML + Overture Maps building footprints via HTTP Range PMTiles."""
     settings = get_settings()
@@ -432,23 +433,6 @@ async def fetch_ml_buildings(
         if dist <= search_limit_m:
             candidates.append((fid, poly, height_m, dist, bname))
 
-    candidates.sort(key=lambda item: item[3])
-    neighbors: list[OsmBuilding] = []
+    from app.providers.building_selector import select_primary_dwelling
 
-    if candidates and candidates[0][3] <= HOME_MATCH_MAX_M:
-        tid, tpoly, th, _, tname = candidates[0]
-        target = OsmBuilding(osm_id=tid, polygon=tpoly, height_m=th, is_target=True, name=tname)
-        for oid, poly, h, _, oname in candidates[1:]:
-            neighbors.append(OsmBuilding(osm_id=oid, polygon=poly, height_m=h, is_target=False, name=oname))
-        return target, neighbors
-
-    placeholder = Polygon([(-5.0, -5.0), (5.0, -5.0), (5.0, 5.0), (-5.0, 5.0)])
-    target = OsmBuilding(
-        osm_id="placeholder-target",
-        polygon=placeholder,
-        height_m=DEFAULT_BUILDING_HEIGHT_M,
-        is_target=True,
-    )
-    for oid, poly, h, _, oname in candidates:
-        neighbors.append(OsmBuilding(osm_id=oid, polygon=poly, height_m=h, is_target=False, name=oname))
-    return target, neighbors
+    return select_primary_dwelling(candidates, target_building_id=target_building_id)

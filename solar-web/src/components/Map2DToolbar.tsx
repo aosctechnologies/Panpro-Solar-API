@@ -1,5 +1,15 @@
 import React from 'react';
-import { Ban, Check, Edit3, Flame, Layers, RotateCcw, Undo2, X } from 'lucide-react';
+import {
+  Ban,
+  Check,
+  Edit3,
+  Flame,
+  Layers,
+  Move,
+  RotateCcw,
+  Undo2,
+  X,
+} from 'lucide-react';
 
 export type LayerKey = 'buildings' | 'trees' | 'roof_facets' | 'usable_area' | 'panels';
 
@@ -32,6 +42,10 @@ export interface Map2DToolbarProps {
   onCancelEditRoof?: () => void;
   hasCustomFootprint?: boolean;
   onResetCustomFootprint?: () => void;
+  alignMode?: boolean;
+  onToggleAlignMode?: () => void;
+  onResetNudge?: () => void;
+  nudgeOffset?: { east: number; north: number };
 }
 
 export const Map2DToolbar: React.FC<Map2DToolbarProps> = ({
@@ -55,6 +69,10 @@ export const Map2DToolbar: React.FC<Map2DToolbarProps> = ({
   onCancelEditRoof,
   hasCustomFootprint = false,
   onResetCustomFootprint,
+  alignMode = false,
+  onToggleAlignMode,
+  onResetNudge,
+  nudgeOffset,
 }) => {
   return (
     <div
@@ -274,6 +292,77 @@ export const Map2DToolbar: React.FC<Map2DToolbarProps> = ({
           Reset to Auto
         </button>
       )}
+
+      {/* Interactive Blueprint Drag Alignment Mode */}
+      <div style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+        <button
+          type="button"
+          onClick={onToggleAlignMode}
+          style={{
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: 5,
+            border: alignMode ? '1px solid #2563eb' : '1px solid var(--border-subtle)',
+            borderRadius: 6,
+            padding: '3px 9px',
+            fontSize: 11,
+            fontWeight: 600,
+            cursor: 'pointer',
+            background: alignMode
+              ? '#dbeafe'
+              : nudgeOffset && (nudgeOffset.east !== 0 || nudgeOffset.north !== 0)
+              ? '#eff6ff'
+              : '#ffffff',
+            color: alignMode
+              ? '#1d4ed8'
+              : nudgeOffset && (nudgeOffset.east !== 0 || nudgeOffset.north !== 0)
+              ? '#2563eb'
+              : 'var(--text-secondary)',
+            boxShadow: alignMode ? '0 0 0 2px rgba(37, 99, 235, 0.2)' : 'none',
+          }}
+          title={alignMode ? 'Click to finish aligning blueprint' : 'Drag the blue layout over the house to align with aerial photo'}
+        >
+          <Move size={12} color={alignMode ? '#1d4ed8' : '#64748b'} />
+          {alignMode ? 'Aligning...' : 'Drag Blueprint'}
+          {nudgeOffset && (nudgeOffset.east !== 0 || nudgeOffset.north !== 0) && (
+            <span style={{ fontSize: 9.5, opacity: 0.85 }}>
+              ({nudgeOffset.east > 0 ? `+${nudgeOffset.east}` : nudgeOffset.east}m, {nudgeOffset.north > 0 ? `+${nudgeOffset.north}` : nudgeOffset.north}m)
+            </span>
+          )}
+        </button>
+
+        {alignMode && (
+          <button
+            type="button"
+            className="btn btn-primary"
+            onClick={onToggleAlignMode}
+            style={{ padding: '3px 8px', fontSize: 11, background: '#16a34a', borderColor: '#16a34a', color: '#ffffff' }}
+            title="Lock in new blueprint position"
+          >
+            <Check size={12} /> Done
+          </button>
+        )}
+
+        {nudgeOffset && (nudgeOffset.east !== 0 || nudgeOffset.north !== 0) && onResetNudge && (
+          <button
+            type="button"
+            onClick={onResetNudge}
+            style={{
+              background: 'none',
+              border: 'none',
+              color: '#dc2626',
+              fontSize: 10.5,
+              cursor: 'pointer',
+              padding: '2px 4px',
+              textDecoration: 'underline',
+            }}
+            title="Reset footprint to original cadastral coordinates"
+          >
+            Reset
+          </button>
+        )}
+      </div>
+
 
       {/* Draw Keep-Out Exclusion Tool */}
       {!drawingKeepOut ? (
