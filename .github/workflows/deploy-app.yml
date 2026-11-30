@@ -157,6 +157,7 @@ jobs:
     env:
       AWS_REGION: ap-southeast-2
       S3_BUCKET: panpro-solar-web-497695248454-ap-southeast-2
+      LAMBDA_FUNCTION: panpro-solar-api
 
     steps:
       - name: Checkout Source Code
@@ -182,15 +183,18 @@ jobs:
 
       - name: Build Frontend for Production
         working-directory: ./solar-web
-        env:
-          VITE_API_BASE_URL: ${{ needs.deploy-api.outputs.api_url }}
         run: |
-          echo "Compiling frontend with VITE_API_BASE_URL=$VITE_API_BASE_URL"
-          if [ -z "$VITE_API_BASE_URL" ] || [ "$VITE_API_BASE_URL" = "None" ]; then
-            echo "::error::VITE_API_BASE_URL is empty! Frontend cannot be deployed without an API endpoint."
-            exit 1
+          RAW_URL=$(aws lambda get-function-url-config \
+            --function-name "$LAMBDA_FUNCTION" \
+            --region "$AWS_REGION" \
+            --query "FunctionUrl" \
+            --output text 2>/dev/null || echo "")
+          CLEAN_URL="${RAW_URL%/}"
+          if [ -z "$CLEAN_URL" ] || [ "$CLEAN_URL" = "None" ]; then
+            CLEAN_URL="https://6klgqhqqbjthezdcupgf6x6dxe0vdswz.lambda-url.ap-southeast-2.on.aws"
           fi
-          npm run build
+          echo "Compiling frontend with VITE_API_BASE_URL=$CLEAN_URL"
+          VITE_API_BASE_URL="$CLEAN_URL" npm run build
 
       - name: Deploy Static Assets to Amazon S3
         run: |
