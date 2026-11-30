@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 from typing import Any
 
+from shapely import affinity
 from shapely.geometry import Polygon as ShapelyPolygon, mapping
 from shapely.ops import unary_union
 
@@ -76,7 +77,9 @@ async def execute_pipeline(
     frame = LocalMetricFrame.from_lat_lon(lat, lon)
 
     # Fetch OSM footprints, Open-Meteo cloud cover, terrain horizon, and reverse geocode concurrently
-    osm_task = fetch_osm_buildings(lat, lon, req.radius_m, frame)
+    osm_task = fetch_osm_buildings(
+        lat, lon, req.radius_m, frame, target_building_id=req.target_building_id
+    )
     cloud_task = fetch_average_cloud_cover(lat, lon)
     horizon_task = fetch_terrain_horizon(lat, lon)
 
@@ -94,6 +97,16 @@ async def execute_pipeline(
             osm_task,
             cloud_task,
             horizon_task,
+        )
+
+    # Apply manual parallax/relief displacement nudge in meters if specified
+    if req.nudge_east_m != 0.0 or req.nudge_north_m != 0.0:
+        target = OsmBuilding(
+            osm_id=target.osm_id,
+            polygon=affinity.translate(target.polygon, xoff=req.nudge_east_m, yoff=req.nudge_north_m),
+            height_m=target.height_m,
+            is_target=target.is_target,
+            name=target.name,
         )
 
     # Prefer meaningful building/parcel name over generic type labels
@@ -210,6 +223,8 @@ def assemble_analysis_outputs(
     """Assemble summaries and WGS84 GeoJSON FeatureCollections."""
     target_props: dict[str, Any] = {
         "role": "target",
+        "osm_id": target.osm_id,
+        "building_id": target.osm_id,
         "height_m": height_res.summary.target_building_height_m,
     }
     if resolved_building_name or target.name:
@@ -222,10 +237,18 @@ def assemble_analysis_outputs(
         )
     ]
     for b in neighbors:
+        neighbor_props: dict[str, Any] = {
+            "role": "neighbor",
+            "osm_id": b.osm_id,
+            "building_id": b.osm_id,
+            "height_m": b.height_m,
+        }
+        if b.name:
+            neighbor_props["name"] = b.name
         building_features.append(
             GeoJSONFeature(
                 geometry=mapping(frame.geom_to_wgs84(b.polygon)),
-                properties={"role": "neighbor", "osm_id": b.osm_id, "height_m": b.height_m},
+                properties=neighbor_props,
             )
         )
 
@@ -272,7 +295,10 @@ def assemble_analysis_outputs(
             usable_features.append(
                 GeoJSONFeature(
                     geometry=mapping(frame.geom_to_wgs84(upoly)),
-                    properties={"facet_id": f.facet_id},
+                    properties={
+                        "facet_id": f.facet_id,
+                        "height_m": height_res.summary.target_building_height_m,
+                    },
                 )
             )
 
@@ -287,6 +313,7 @@ def assemble_analysis_outputs(
                         "watts": panel.watts,
                         "solar_access": panel.solar_access,
                         "estimated_annual_kwh": panel.estimated_annual_kwh,
+                        "height_m": height_res.summary.target_building_height_m,
                     },
                 )
             )
