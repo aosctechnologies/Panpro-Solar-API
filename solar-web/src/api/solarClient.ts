@@ -5,10 +5,9 @@ import type {
   QuoteResponseData,
   UploadDsmResponseData,
 } from '../types/solar';
+import { getApiBaseUrl, assertApiConfigured } from './config';
 
-const API_BASE_URL =
-  (import.meta.env.VITE_API_BASE_URL as string | undefined)?.replace(/\/+$/, '') ||
-  'http://127.0.0.1:8000';
+const API_BASE_URL = getApiBaseUrl();
 
 export class SolarApiError extends Error {
   code: string;
@@ -24,6 +23,7 @@ export async function uploadDsmGeoTiff(
   file: File,
   signal?: AbortSignal,
 ): Promise<UploadDsmResponseData> {
+  assertApiConfigured(API_BASE_URL);
   const form = new FormData();
   form.append('file', file);
 
@@ -47,6 +47,7 @@ export async function fetchSolarQuote(
   req: QuoteRequest,
   signal?: AbortSignal,
 ): Promise<QuoteResponseData> {
+  assertApiConfigured(API_BASE_URL);
   const resp = await fetch(`${API_BASE_URL}/v1/solar/quote`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -68,6 +69,7 @@ export async function fetch3dMeshGlb(
   req: QuoteRequest,
   signal?: AbortSignal,
 ): Promise<ArrayBuffer> {
+  assertApiConfigured(API_BASE_URL);
   const resp = await fetch(`${API_BASE_URL}/v1/solar/mesh.glb`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },

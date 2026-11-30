@@ -1,9 +1,8 @@
 import type { ApiResponse } from '../types/solar';
 import type { AuTariffLookupData, CustomerType } from '../types/tariff';
+import { getApiBaseUrl, assertApiConfigured } from './config';
 
-const API_BASE_URL =
-  (import.meta.env.VITE_API_BASE_URL as string | undefined)?.replace(/\/+$/, '') ||
-  'http://127.0.0.1:8000';
+const API_BASE_URL = getApiBaseUrl();
 
 export interface AuTariffLookupParams {
   state?: string;
@@ -19,6 +18,7 @@ export async function fetchAuTariffs(
   params: AuTariffLookupParams,
   signal?: AbortSignal,
 ): Promise<AuTariffLookupData> {
+  assertApiConfigured(API_BASE_URL);
   const qs = new URLSearchParams();
   if (params.state) qs.set('state', params.state);
   if (params.postcode) qs.set('postcode', params.postcode);
