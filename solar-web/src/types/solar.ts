@@ -56,6 +56,7 @@ export interface QuoteRequest {
   battery_kwh: number;
   incentive_amount: number;
   exclusion_polygons?: [number, number][][];
+  custom_footprint?: [number, number][];
 }
 
 export interface BuildingHeightSummary {

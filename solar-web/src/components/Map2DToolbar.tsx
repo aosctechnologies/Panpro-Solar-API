@@ -1,5 +1,5 @@
 import React from 'react';
-import { Ban, Check, Flame, Layers, RotateCcw, X } from 'lucide-react';
+import { Ban, Check, Edit3, Flame, Layers, RotateCcw, Undo2, X } from 'lucide-react';
 
 export type LayerKey = 'buildings' | 'trees' | 'roof_facets' | 'usable_area' | 'panels';
 
@@ -26,6 +26,12 @@ export interface Map2DToolbarProps {
   onCancelKeepOut: () => void;
   exclusionsCount: number;
   onClearExclusions?: () => void;
+  editingRoof?: boolean;
+  onStartEditRoof?: () => void;
+  onFinishEditRoof?: () => void;
+  onCancelEditRoof?: () => void;
+  hasCustomFootprint?: boolean;
+  onResetCustomFootprint?: () => void;
 }
 
 export const Map2DToolbar: React.FC<Map2DToolbarProps> = ({
@@ -43,6 +49,12 @@ export const Map2DToolbar: React.FC<Map2DToolbarProps> = ({
   onCancelKeepOut,
   exclusionsCount,
   onClearExclusions,
+  editingRoof = false,
+  onStartEditRoof,
+  onFinishEditRoof,
+  onCancelEditRoof,
+  hasCustomFootprint = false,
+  onResetCustomFootprint,
 }) => {
   return (
     <div
@@ -168,6 +180,100 @@ export const Map2DToolbar: React.FC<Map2DToolbarProps> = ({
         <RotateCcw size={12} />
         Reset
       </button>
+
+      {/* Interactive Roof Boundary Editor */}
+      {!editingRoof ? (
+        <button
+          type="button"
+          onClick={onStartEditRoof}
+          style={{
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: 4,
+            border: hasCustomFootprint ? '1px solid #d97706' : '1px solid var(--border-subtle)',
+            borderRadius: 6,
+            padding: '3px 8px',
+            fontSize: 11,
+            fontWeight: 600,
+            cursor: 'pointer',
+            background: hasCustomFootprint ? '#fef3c7' : '#ffffff',
+            color: hasCustomFootprint ? '#92400e' : 'var(--text-secondary)',
+          }}
+          title="Drag and refine building roof vertices directly on the aerial map"
+        >
+          <Edit3 size={12} color={hasCustomFootprint ? '#b45309' : '#64748b'} />
+          {hasCustomFootprint ? 'Roof (Edited)' : 'Edit Roof'}
+        </button>
+      ) : (
+        <div style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+          <button
+            type="button"
+            onClick={onFinishEditRoof}
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 4,
+              border: '1px solid #16a34a',
+              borderRadius: 6,
+              padding: '3px 8px',
+              fontSize: 11,
+              fontWeight: 600,
+              cursor: 'pointer',
+              background: '#22c55e',
+              color: '#ffffff',
+            }}
+            title="Save custom roof outline and recalculate solar layout"
+          >
+            <Check size={12} />
+            Save & Recalculate
+          </button>
+          <button
+            type="button"
+            onClick={onCancelEditRoof}
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 2,
+              border: '1px solid var(--border-subtle)',
+              borderRadius: 6,
+              padding: '3px 6px',
+              fontSize: 11,
+              fontWeight: 600,
+              cursor: 'pointer',
+              background: '#ffffff',
+              color: 'var(--text-secondary)',
+            }}
+            title="Discard changes and exit edit mode"
+          >
+            <X size={12} />
+            Cancel
+          </button>
+        </div>
+      )}
+
+      {hasCustomFootprint && !editingRoof && onResetCustomFootprint && (
+        <button
+          type="button"
+          onClick={onResetCustomFootprint}
+          style={{
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: 3,
+            border: '1px solid var(--border-subtle)',
+            borderRadius: 6,
+            padding: '3px 6px',
+            fontSize: 11,
+            fontWeight: 500,
+            cursor: 'pointer',
+            background: '#ffffff',
+            color: 'var(--text-secondary)',
+          }}
+          title="Reset to default automated database footprint"
+        >
+          <Undo2 size={11} />
+          Reset to Auto
+        </button>
+      )}
 
       {/* Draw Keep-Out Exclusion Tool */}
       {!drawingKeepOut ? (

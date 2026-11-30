@@ -100,6 +100,30 @@ async def execute_pipeline(
     if target.name and target.name.strip().lower() not in {"residential", "house", "building", "yes", "commercial"}:
         resolved_building_name = target.name
 
+    # If the user supplied an edited or custom roof footprint, override the target building geometry
+    if req.custom_footprint and len(req.custom_footprint) >= 3:
+        try:
+            custom_local = [frame.lonlat_to_local(float(pt[0]), float(pt[1])) for pt in req.custom_footprint]
+            if custom_local[0] != custom_local[-1]:
+                custom_local.append(custom_local[0])
+            from shapely.validation import make_valid
+            custom_poly = ShapelyPolygon(custom_local)
+            if not custom_poly.is_valid:
+                custom_poly = make_valid(custom_poly)
+                if hasattr(custom_poly, "geoms"):
+                    subs = [p for p in custom_poly.geoms if isinstance(p, ShapelyPolygon) and not p.is_empty]
+                    custom_poly = max(subs, key=lambda p: p.area) if subs else None
+            if isinstance(custom_poly, ShapelyPolygon) and not custom_poly.is_empty and custom_poly.area >= 4.0:
+                target = OsmBuilding(
+                    osm_id="custom-target",
+                    polygon=custom_poly,
+                    height_m=target.height_m if target else 7.5,
+                    is_target=True,
+                    name=resolved_building_name,
+                )
+        except Exception:
+            pass
+
     grid: LocalElevationGrid | None = None
     if req.dsm_id is not None:
         grid = load_elevation_grid(
@@ -212,6 +236,8 @@ def assemble_analysis_outputs(
         "role": "target",
         "height_m": height_res.summary.target_building_height_m,
     }
+    if target.osm_id == "custom-target":
+        target_props["custom_edited"] = True
     if resolved_building_name or target.name:
         target_props["name"] = resolved_building_name or target.name
 

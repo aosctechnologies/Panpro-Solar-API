@@ -8,6 +8,7 @@ import {
   Sun,
   AlertCircle,
   Building2,
+  Code2,
 } from 'lucide-react';
 import type { QuoteRequest, QuoteResponseData } from './types/solar';
 import { fetch3dMeshGlb, fetchSolarQuote } from './api/solarClient';
@@ -15,10 +16,11 @@ import { SiteInputPanel } from './components/SiteInputPanel';
 import { Map2DViewer } from './components/Map2DViewer';
 import { Model3DViewer } from './components/Model3DViewer';
 import { QuoteReportPanel } from './components/QuoteReportPanel';
+import { JsonResponseViewer } from './components/JsonResponseViewer';
 import { ErrorBoundary } from './components/ErrorBoundary';
 
 export const App: React.FC = () => {
-  const [viewMode, setViewMode] = useState<'2d' | '3d' | 'split'>('2d');
+  const [viewMode, setViewMode] = useState<'2d' | '3d' | 'split' | 'json'>('2d');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [quoteData, setQuoteData] = useState<QuoteResponseData | null>(null);
@@ -26,6 +28,7 @@ export const App: React.FC = () => {
   const [lastReq, setLastReq] = useState<QuoteRequest | null>(null);
   const [selectedPanelId, setSelectedPanelId] = useState<string | null>(null);
   const [exclusions, setExclusions] = useState<[number, number][][]>([]);
+  const [customFootprint, setCustomFootprint] = useState<[number, number][] | null>(null);
   const abortRef = useRef<AbortController | null>(null);
 
   async function runAnalysis(req: QuoteRequest) {
@@ -85,6 +88,24 @@ export const App: React.FC = () => {
     setExclusions([]);
     if (lastReq) {
       const { exclusion_polygons: _, ...rest } = lastReq;
+      runAnalysis(rest as QuoteRequest);
+    }
+  }
+
+  function handleSaveCustomFootprint(polygon: [number, number][]) {
+    setCustomFootprint(polygon);
+    if (lastReq) {
+      runAnalysis({
+        ...lastReq,
+        custom_footprint: polygon,
+      });
+    }
+  }
+
+  function handleResetCustomFootprint() {
+    setCustomFootprint(null);
+    if (lastReq) {
+      const { custom_footprint: _, ...rest } = lastReq;
       runAnalysis(rest as QuoteRequest);
     }
   }
@@ -264,13 +285,22 @@ export const App: React.FC = () => {
                       <Columns size={13} />
                       Dual Split
                     </button>
+                    <button
+                      type="button"
+                      className={`segmented-item ${viewMode === 'json' ? 'segmented-item-active' : ''}`}
+                      onClick={() => setViewMode('json')}
+                      title="View and export building JSON response"
+                    >
+                      <Code2 size={13} />
+                      JSON Data
+                    </button>
                   </div>
                 </div>
 
                 {/* Viewport Content */}
                 <ErrorBoundary
                   key={`${viewMode}-${quoteData.location.lat}-${quoteData.location.lon}`}
-                  fallbackTitle="Map or 3D viewport failed to render"
+                  fallbackTitle="Map, 3D viewport, or JSON viewer failed to render"
                 >
                   {viewMode === '2d' && (
                     <Map2DViewer
@@ -281,6 +311,9 @@ export const App: React.FC = () => {
                       onAddExclusion={handleAddExclusion}
                       exclusions={exclusions}
                       onClearExclusions={handleClearExclusions}
+                      customFootprint={customFootprint}
+                      onSaveCustomFootprint={handleSaveCustomFootprint}
+                      onResetCustomFootprint={handleResetCustomFootprint}
                     />
                   )}
 
@@ -305,6 +338,10 @@ export const App: React.FC = () => {
                         <Model3DViewer glbBuffer={glbBuffer} />
                       </div>
                     </div>
+                  )}
+
+                  {viewMode === 'json' && (
+                    <JsonResponseViewer data={quoteData} />
                   )}
                 </ErrorBoundary>
               </div>

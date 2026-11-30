@@ -147,3 +147,18 @@ def test_pmtiles_hilbert_and_directory_lookup() -> None:
     assert _find_pmtiles_entry(entries, tid) == (288217472, 100, 50, 0)
     assert _find_pmtiles_entry(entries, 288218002) == (288218000, 200, 60, 5)
     assert _find_pmtiles_entry(entries, 288218010) is None
+
+
+async def test_fetch_osm_buildings_prioritizes_satellite_ml_footprints() -> None:
+    """fetch_osm_buildings prioritizes satellite ML footprints to ensure alignment with aerial base maps."""
+    from app.providers.osm_provider import fetch_osm_buildings
+
+    lat, lon = -35.20945, 149.07613
+    frame = LocalMetricFrame.from_lat_lon(lat, lon)
+    target, neighbors = await fetch_osm_buildings(lat, lon, 60.0, frame)
+
+    assert target.osm_id != "placeholder-target"
+    # Satellite ML footprint sits over the rooftop centroid (eastbound span > 0m)
+    min_x, min_y, max_x, max_y = target.polygon.bounds
+    assert max_x > 5.0, "Satellite ML rooftop footprint extends eastward over front roof/driveway"
+    assert len(neighbors) > 0

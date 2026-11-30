@@ -13,6 +13,9 @@ interface Map2DViewerProps {
   onAddExclusion?: (polygon: [number, number][]) => void;
   exclusions?: [number, number][][];
   onClearExclusions?: () => void;
+  customFootprint?: [number, number][] | null;
+  onSaveCustomFootprint?: (polygon: [number, number][]) => void;
+  onResetCustomFootprint?: () => void;
 }
 
 function collectBounds(data: QuoteResponseData): maplibregl.LngLatBounds | null {
@@ -42,6 +45,9 @@ export const Map2DViewer: React.FC<Map2DViewerProps> = ({
   onAddExclusion,
   exclusions = [],
   onClearExclusions,
+  customFootprint = null,
+  onSaveCustomFootprint,
+  onResetCustomFootprint,
 }) => {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
@@ -49,6 +55,12 @@ export const Map2DViewer: React.FC<Map2DViewerProps> = ({
   const [keepOutPts, setKeepOutPts] = useState<[number, number][]>([]);
   const drawingRef = useRef(false);
   drawingRef.current = drawingKeepOut;
+
+  const [editingRoof, setEditingRoof] = useState(false);
+  const [editCoords, setEditCoords] = useState<[number, number][]>([]);
+  const markersRef = useRef<maplibregl.Marker[]>([]);
+  const editCoordsRef = useRef<[number, number][]>([]);
+  editCoordsRef.current = editCoords;
 
   const [visible, setVisible] = useState<Record<LayerKey, boolean>>({
     buildings: true,
@@ -220,6 +232,31 @@ export const Map2DViewer: React.FC<Map2DViewerProps> = ({
           'fill-color': '#ef4444',
           'fill-opacity': 0.38,
           'fill-outline-color': '#b91c1c',
+        },
+      });
+
+      // 8. Active Roof Boundary Editor Layer
+      map.addSource('src-roof-editor', {
+        type: 'geojson',
+        data: { type: 'FeatureCollection', features: [] },
+      });
+      map.addLayer({
+        id: 'layer-roof-editor-fill',
+        type: 'fill',
+        source: 'src-roof-editor',
+        paint: {
+          'fill-color': '#f59e0b',
+          'fill-opacity': 0.28,
+        },
+      });
+      map.addLayer({
+        id: 'layer-roof-editor-line',
+        type: 'line',
+        source: 'src-roof-editor',
+        paint: {
+          'line-color': '#d97706',
+          'line-width': 3,
+          'line-dasharray': [3, 2],
         },
       });
 
@@ -408,6 +445,213 @@ export const Map2DViewer: React.FC<Map2DViewerProps> = ({
     setDrawingKeepOut(false);
   }
 
+  const targetBuildingCoords = useMemo<[number, number][]>(() => {
+    const targetFeature = data.geojson.buildings.features.find(
+      (f) => f.properties?.role === 'target',
+    );
+    if (!targetFeature || !targetFeature.geometry || targetFeature.geometry.type !== 'Polygon') {
+      return [];
+    }
+    const geom = targetFeature.geometry as { coordinates?: [number, number][][] };
+    const ring = geom.coordinates?.[0];
+    if (!ring || ring.length < 3) return [];
+    if (
+      ring.length > 3 &&
+      ring[0][0] === ring[ring.length - 1][0] &&
+      ring[0][1] === ring[ring.length - 1][1]
+    ) {
+      return ring.slice(0, -1);
+    }
+    return ring;
+  }, [data]);
+
+  function clearMarkers() {
+    markersRef.current.forEach((m) => m.remove());
+    markersRef.current = [];
+  }
+
+  function handleStartEditRoof() {
+    if (targetBuildingCoords.length >= 3) {
+      setEditingRoof(true);
+      setDrawingKeepOut(false);
+      setEditCoords([...targetBuildingCoords]);
+    }
+  }
+
+  function handleCancelEditRoof() {
+    setEditingRoof(false);
+    setEditCoords([]);
+    clearMarkers();
+  }
+
+  function handleFinishEditRoof() {
+    if (editCoords.length >= 3) {
+      const closed: [number, number][] = [...editCoords, editCoords[0]];
+      onSaveCustomFootprint?.(closed);
+    }
+    setEditingRoof(false);
+    clearMarkers();
+  }
+
+  function handleResetCustom() {
+    setEditingRoof(false);
+    setEditCoords([]);
+    clearMarkers();
+    onResetCustomFootprint?.();
+  }
+
+  function handleNudge(dxMeters: number, dyMeters: number) {
+    if (editCoords.length < 3) return;
+    const lat = data.location.lat;
+    const dLat = dyMeters / 111320.0;
+    const dLon = dxMeters / (111320.0 * Math.cos((lat * Math.PI) / 180));
+    setEditCoords((prev) => prev.map(([lon, l]) => [lon + dLon, l + dLat]));
+  }
+
+  // Update src-roof-editor on map whenever editCoords changes
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !map.isStyleLoaded()) return;
+    const src = map.getSource('src-roof-editor') as maplibregl.GeoJSONSource | undefined;
+    if (!src) return;
+
+    if (editingRoof && editCoords.length >= 3) {
+      src.setData({
+        type: 'FeatureCollection',
+        features: [
+          {
+            type: 'Feature',
+            geometry: {
+              type: 'Polygon',
+              coordinates: [[...editCoords, editCoords[0]]],
+            },
+            properties: {},
+          },
+        ],
+      });
+    } else {
+      src.setData({ type: 'FeatureCollection', features: [] });
+    }
+  }, [editingRoof, editCoords]);
+
+  // Marker creation & drag management
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !editingRoof || editCoords.length < 3) {
+      clearMarkers();
+      return;
+    }
+
+    clearMarkers();
+
+    // 1. Draggable Vertex Markers
+    editCoords.forEach((pt, idx) => {
+      const el = document.createElement('div');
+      el.className = 'roof-editor-vertex-handle';
+      el.style.width = '16px';
+      el.style.height = '16px';
+      el.style.borderRadius = '50%';
+      el.style.backgroundColor = '#ffffff';
+      el.style.border = '2.5px solid #d97706';
+      el.style.boxShadow = '0 2px 6px rgba(0,0,0,0.4)';
+      el.style.cursor = 'grab';
+      el.title = `Corner ${idx + 1} (Drag to adjust eave boundary)`;
+
+      const marker = new maplibregl.Marker({ element: el, draggable: true })
+        .setLngLat(pt)
+        .addTo(map);
+
+      marker.on('drag', () => {
+        const lngLat = marker.getLngLat();
+        const current = [...editCoordsRef.current];
+        current[idx] = [lngLat.lng, lngLat.lat];
+        editCoordsRef.current = current;
+
+        const editorSrc = map.getSource('src-roof-editor') as maplibregl.GeoJSONSource | undefined;
+        if (editorSrc) {
+          editorSrc.setData({
+            type: 'FeatureCollection',
+            features: [
+              {
+                type: 'Feature',
+                geometry: { type: 'Polygon', coordinates: [[...current, current[0]]] },
+                properties: {},
+              },
+            ],
+          });
+        }
+      });
+
+      marker.on('dragend', () => {
+        const lngLat = marker.getLngLat();
+        setEditCoords((prev) => {
+          const next = [...prev];
+          next[idx] = [lngLat.lng, lngLat.lat];
+          return next;
+        });
+      });
+
+      markersRef.current.push(marker);
+    });
+
+    // 2. Midpoint "+" Insert Markers
+    for (let i = 0; i < editCoords.length; i++) {
+      const p1 = editCoords[i];
+      const p2 = editCoords[(i + 1) % editCoords.length];
+      const mid: [number, number] = [(p1[0] + p2[0]) / 2, (p1[1] + p2[1]) / 2];
+
+      const midEl = document.createElement('div');
+      midEl.className = 'roof-editor-midpoint-handle';
+      midEl.style.width = '14px';
+      midEl.style.height = '14px';
+      midEl.style.borderRadius = '50%';
+      midEl.style.backgroundColor = '#fef3c7';
+      midEl.style.border = '1.5px solid #b45309';
+      midEl.style.display = 'flex';
+      midEl.style.alignItems = 'center';
+      midEl.style.justifyContent = 'center';
+      midEl.style.fontSize = '11px';
+      midEl.style.fontWeight = 'bold';
+      midEl.style.color = '#b45309';
+      midEl.style.cursor = 'pointer';
+      midEl.style.boxShadow = '0 1px 4px rgba(0,0,0,0.25)';
+      midEl.innerText = '+';
+      midEl.title = 'Click to insert a new corner point';
+
+      const insertIdx = i + 1;
+      midEl.addEventListener('click', (e) => {
+        e.stopPropagation();
+        setEditCoords((prev) => {
+          const next = [...prev];
+          next.splice(insertIdx, 0, mid);
+          return next;
+        });
+      });
+
+      const midMarker = new maplibregl.Marker({ element: midEl })
+        .setLngLat(mid)
+        .addTo(map);
+
+      markersRef.current.push(midMarker);
+    }
+
+    return () => {
+      clearMarkers();
+    };
+  }, [editingRoof, editCoords.length]);
+
+  const nudgeBtnStyle: React.CSSProperties = {
+    background: 'rgba(255, 255, 255, 0.12)',
+    border: '1px solid rgba(255, 255, 255, 0.25)',
+    borderRadius: 4,
+    color: '#ffffff',
+    fontSize: 12,
+    fontWeight: 600,
+    padding: '2px 7px',
+    cursor: 'pointer',
+    lineHeight: 1.2,
+  };
+
   return (
     <div style={{ position: 'relative', width: '100%', height }}>
       <div ref={containerRef} style={{ width: '100%', height: '100%' }} />
@@ -431,7 +675,83 @@ export const Map2DViewer: React.FC<Map2DViewerProps> = ({
         onCancelKeepOut={handleCancelKeepOut}
         exclusionsCount={exclusions.length}
         onClearExclusions={onClearExclusions}
+        editingRoof={editingRoof}
+        onStartEditRoof={handleStartEditRoof}
+        onFinishEditRoof={handleFinishEditRoof}
+        onCancelEditRoof={handleCancelEditRoof}
+        hasCustomFootprint={Boolean(customFootprint)}
+        onResetCustomFootprint={handleResetCustom}
       />
+
+      {/* Interactive Roof Boundary Editor Nudge HUD */}
+      {editingRoof && (
+        <div
+          style={{
+            position: 'absolute',
+            bottom: 24,
+            left: '50%',
+            transform: 'translateX(-50%)',
+            background: 'rgba(15, 23, 42, 0.94)',
+            backdropFilter: 'blur(10px)',
+            color: '#f8fafc',
+            padding: '8px 16px',
+            borderRadius: 10,
+            fontSize: 12,
+            display: 'flex',
+            alignItems: 'center',
+            gap: 14,
+            boxShadow: 'var(--shadow-md)',
+            zIndex: 20,
+            border: '1px solid rgba(255, 255, 255, 0.15)',
+          }}
+        >
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
+            <span style={{ fontWeight: 600, color: '#f59e0b' }}>Roof Boundary Editor</span>
+            <span style={{ fontSize: 11, color: '#94a3b8' }}>
+              Drag corners to align eaves &middot; Click '+' to add corners ({editCoords.length} corners)
+            </span>
+          </div>
+
+          <div style={{ width: 1, height: 24, background: 'rgba(255, 255, 255, 0.2)' }} />
+
+          {/* Quick Nudge Controls */}
+          <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+            <span style={{ fontSize: 10.5, color: '#cbd5e1', marginRight: 2 }}>Nudge:</span>
+            <button
+              type="button"
+              onClick={() => handleNudge(-0.5, 0)}
+              style={nudgeBtnStyle}
+              title="Nudge 0.5m West"
+            >
+              &larr;
+            </button>
+            <button
+              type="button"
+              onClick={() => handleNudge(0, 0.5)}
+              style={nudgeBtnStyle}
+              title="Nudge 0.5m North"
+            >
+              &uarr;
+            </button>
+            <button
+              type="button"
+              onClick={() => handleNudge(0, -0.5)}
+              style={nudgeBtnStyle}
+              title="Nudge 0.5m South"
+            >
+              &darr;
+            </button>
+            <button
+              type="button"
+              onClick={() => handleNudge(0.5, 0)}
+              style={nudgeBtnStyle}
+              title="Nudge 0.5m East"
+            >
+              &rarr;
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Solar Heatmap Legend (Bottom Right) */}
       {colorMode === 'heatmap' && (

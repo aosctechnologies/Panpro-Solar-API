@@ -377,3 +377,37 @@ def test_address_autocomplete_global_endpoint() -> None:
         assert body["data"][0]["city"] == "Amritsar"
         assert body["data"][0]["country"] == "India"
         assert body["data"][0]["country_code"] == "IN"
+
+
+def test_custom_footprint_solar_quote() -> None:
+    """Verify /v1/solar/quote accepts a user-edited custom_footprint and recalculates panels and roof facets."""
+    client = TestClient(app)
+    # Define a 15m x 10m rectangular custom building footprint around (-35.20945, 149.07613)
+    frame = LocalMetricFrame.from_lat_lon(-35.20945, 149.07613)
+    custom_local = [(-7.5, -5.0), (7.5, -5.0), (7.5, 5.0), (-7.5, 5.0)]
+    custom_wgs84 = [list(frame.local_to_lonlat(x, y)) for x, y in custom_local]
+    custom_wgs84.append(custom_wgs84[0])
+
+    resp = client.post(
+        "/v1/solar/quote",
+        json={
+            "lat": -35.20945,
+            "lon": 149.07613,
+            "custom_footprint": custom_wgs84,
+        },
+    )
+    assert resp.status_code == 200
+    data = resp.json().get("data", {})
+    assert data is not None
+
+    # Check that the target building geometry matches the custom footprint
+    bldg_features = data["geojson"]["buildings"]["features"]
+    target_bldg = [f for f in bldg_features if f["properties"].get("role") == "target"]
+    assert len(target_bldg) == 1
+    assert target_bldg[0]["properties"].get("custom_edited") is True
+
+    # Check that roof facets and panels are generated
+    assert len(data["roof_facets"]) >= 1
+    assert data["roof_facets"][0]["area_m2"] == pytest.approx(150.0, rel=0.05)
+    assert data["system_bom"]["panel_count"] > 0
+    assert len(data["geojson"]["panels"]["features"]) == data["system_bom"]["panel_count"]

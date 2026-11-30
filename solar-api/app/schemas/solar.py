@@ -80,6 +80,10 @@ class AnalyzeRequest(BaseModel):
         default_factory=list,
         description="Optional user-defined keep-out polygons in WGS84 coordinates [[[lon, lat], ...], ...]",
     )
+    custom_footprint: list[list[float]] | None = Field(
+        default=None,
+        description="Optional user-supplied or user-edited building footprint polygon in WGS84 coordinates [[lon, lat], ...]",
+    )
 
     @model_validator(mode="after")
     def validate_location_input(self) -> AnalyzeRequest:
