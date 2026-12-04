@@ -162,23 +162,22 @@ async def fetch_osm_buildings(
     target_building_id: str | None = None,
 ) -> tuple[OsmBuilding, list[OsmBuilding]]:
     """Fetch building footprints using AU state cadastres, ML footprints, OpenFreeMap, then Overpass."""
-    # 1. Universal Microsoft Global ML + Overture Maps Building Footprints (Australia-wide & Global)
-    # Directly segmented from high-resolution satellite imagery, ensuring 100% spatial alignment with the 2D aerial base map
-    from app.providers.ml_footprint_provider import fetch_ml_buildings
-
-    try:
-        target, neighbors = await fetch_ml_buildings(lat, lon, radius_m, frame, target_building_id=target_building_id)
-        if target.osm_id != "placeholder-target":
-            return target, neighbors
-    except Exception:
-        pass
-
-    # 2. Authoritative Australian State Cadastral Building Footprints (Fallback if ML tile is unpopulated)
+    # 1. Authoritative Australian State Cadastral Building Footprints (ACT / WA)
     from app.providers.au_building_provider import fetch_au_buildings
 
     try:
         target, neighbors = await fetch_au_buildings(lat, lon, radius_m, frame, target_building_id=target_building_id)
         if target.osm_id != "placeholder-target" and float(target.polygon.distance(Point(0.0, 0.0))) <= 32.0:
+            return target, neighbors
+    except Exception:
+        pass
+
+    # 2. Universal Microsoft Global ML + Overture Maps Building Footprints (Australia-wide & Global)
+    from app.providers.ml_footprint_provider import fetch_ml_buildings
+
+    try:
+        target, neighbors = await fetch_ml_buildings(lat, lon, radius_m, frame, target_building_id=target_building_id)
+        if target.osm_id != "placeholder-target":
             return target, neighbors
     except Exception:
         pass
