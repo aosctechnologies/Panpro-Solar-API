@@ -194,6 +194,21 @@ async def fetch_au_buildings(
 
     target, neighbors = select_primary_dwelling(candidates, target_building_id=target_building_id)
     if target.osm_id != "placeholder-target":
+        # Inset cadastral land parcel by residential setback (4m, fallback 2m) to approximate roof zone
+        inset = target.polygon.buffer(-4.0)
+        if inset.is_empty or inset.area < 40.0:
+            inset = target.polygon.buffer(-2.0)
+        if not inset.is_empty and inset.area >= 20.0:
+            if hasattr(inset, "geoms"):
+                subs = [p for p in inset.geoms if isinstance(p, Polygon) and not p.is_empty]
+                inset = max(subs, key=lambda p: p.area) if subs else target.polygon
+            if isinstance(inset, Polygon) and not inset.is_empty:
+                target = OsmBuilding(
+                    osm_id=target.osm_id,
+                    polygon=inset,
+                    height_m=target.height_m,
+                    name=target.name,
+                )
         return target, neighbors
 
     # Final Australia-wide fallback (covers VIC, WA, SA, TAS, NT & any unmapped lot)
@@ -271,6 +286,21 @@ async def fetch_au_cadastral_parcels(
 
     target, neighbors = select_primary_dwelling(candidates, target_building_id=target_building_id)
     if target.osm_id != "placeholder-target":
+        # Inset cadastral land parcel by residential setback (4m, fallback 2m) to approximate roof zone
+        inset = target.polygon.buffer(-4.0)
+        if inset.is_empty or inset.area < 40.0:
+            inset = target.polygon.buffer(-2.0)
+        if not inset.is_empty and inset.area >= 20.0:
+            if hasattr(inset, "geoms"):
+                subs = [p for p in inset.geoms if isinstance(p, Polygon) and not p.is_empty]
+                inset = max(subs, key=lambda p: p.area) if subs else target.polygon
+            if isinstance(inset, Polygon) and not inset.is_empty:
+                target = OsmBuilding(
+                    osm_id=target.osm_id,
+                    polygon=inset,
+                    height_m=target.height_m,
+                    name=target.name,
+                )
         return target, neighbors
 
     # Final Australia-wide fallback (covers VIC, WA, SA, TAS, NT & any unmapped lot)
