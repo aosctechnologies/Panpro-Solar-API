@@ -28,6 +28,8 @@ class Settings(BaseSettings):
     act_address_url: str = "https://services1.arcgis.com/E5n4f1VY84i0xSjy/arcgis/rest/services/ACTGOV_ADDRESSES/FeatureServer/0/query"
     act_buildings_url: str = "https://services1.arcgis.com/E5n4f1VY84i0xSjy/arcgis/rest/services/ACTGOV_BUILDING_FOOTPRINTS/FeatureServer/0/query"
     act_blocks_url: str = "https://services1.arcgis.com/E5n4f1VY84i0xSjy/arcgis/rest/services/ACTGOV_BLOCKS/FeatureServer/0/query"
+    nsw_parcels_url: str = "https://maps.six.nsw.gov.au/arcgis/rest/services/public/NSW_Cadastre/MapServer/9/query"
+    qld_parcels_url: str = "https://spatial-gis.information.qld.gov.au/arcgis/rest/services/PlanningCadastre/LandParcelPropertyFramework/MapServer/4/query"
     wa_buildings_url: str = "https://services.slip.wa.gov.au/public/rest/services/SLIP_Public_Services/Buildings_and_Structures/MapServer/4/query"
     nsw_address_url: str = "https://portal.spatial.nsw.gov.au/server/rest/services/NSW_Geocoded_Addressing_Theme/FeatureServer/1/query"
     qld_address_url: str = "https://spatial-gis.information.qld.gov.au/arcgis/rest/services/Location/Addressing/MapServer/find"

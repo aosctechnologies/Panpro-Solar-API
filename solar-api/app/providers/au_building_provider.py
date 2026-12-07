@@ -206,4 +206,34 @@ async def fetch_au_buildings(
         except Exception as exc:
             logger.debug("WA building footprint lookup failed: %s", exc)
 
+    # 3. New South Wales (SIX Maps NSW Cadastre Lots)
+    elif -37.55 <= lat <= -28.15 and 140.95 <= lon <= 153.65:
+        try:
+            payload = await _query_arcgis_geojson(
+                url=settings.nsw_parcels_url,
+                lat=lat,
+                lon=lon,
+                radius_m=radius_m,
+                out_fields="*",
+            )
+            raw_lots = _parse_geojson_buildings(payload, frame, "nsw-lot")
+            candidates = [c for c in raw_lots if c[1].area <= 5000.0]
+        except Exception as exc:
+            logger.debug("NSW cadastral parcel lookup failed: %s", exc)
+
+    # 4. Queensland (QLD Spatial LandParcelPropertyFramework)
+    elif -29.20 <= lat <= -9.00 and 137.95 <= lon <= 153.60:
+        try:
+            payload = await _query_arcgis_geojson(
+                url=settings.qld_parcels_url,
+                lat=lat,
+                lon=lon,
+                radius_m=radius_m,
+                out_fields="*",
+            )
+            raw_lots = _parse_geojson_buildings(payload, frame, "qld-lot")
+            candidates = [c for c in raw_lots if c[1].area <= 5000.0]
+        except Exception as exc:
+            logger.debug("QLD cadastral parcel lookup failed: %s", exc)
+
     return select_primary_dwelling(candidates, target_building_id=target_building_id)
