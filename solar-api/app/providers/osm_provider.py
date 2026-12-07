@@ -219,7 +219,17 @@ async def fetch_osm_buildings(
     if target.osm_id != "placeholder-target":
         return target, neighbors
 
-    # 5. Last-resort GIS cadastral parcel fallback (ACT / NSW / QLD) when no roof footprint exists
+    # 5. AI Roof Segmentation fallback (HuggingFace) when no GIS/ML/OSM roof footprint exists
+    from app.providers.ai_roof_provider import fetch_ai_roof_footprint
+
+    try:
+        ai_target = await fetch_ai_roof_footprint(lat, lon, frame)
+        if ai_target is not None:
+            return ai_target, []
+    except Exception:
+        pass
+
+    # 6. Last-resort GIS cadastral parcel fallback (ACT / NSW / QLD / AU starter)
     from app.providers.au_building_provider import fetch_au_cadastral_parcels
 
     try:

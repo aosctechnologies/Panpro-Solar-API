@@ -38,6 +38,7 @@ class Settings(BaseSettings):
     open_meteo_elevation_url: str = "https://api.open-meteo.com/v1/elevation"
     cdr_eme_base_url: str = "https://cdr.energymadeeasy.gov.au"
     groq_api_key: str | None = None
+    hf_api_token: str | None = None
     cdr_register_url: str = "https://api.cdr.gov.au/cdr-register/v1/energy/data-holders/brands/summary"
     wa_synergy_a1_url: str = "https://www.synergy.net.au/Your-home/Energy-plans/Home-Plan-A1"
     wa_synergy_debs_url: str = "https://www.synergy.net.au/Your-home/Manage-account/Solar-connections-and-upgrades/Distributed-Energy-Buyback-Scheme"
