@@ -207,6 +207,7 @@ async def fetch_au_buildings(
                     osm_id=target.osm_id,
                     polygon=inset,
                     height_m=target.height_m,
+                    is_target=True,
                     name=target.name,
                 )
         return target, neighbors
@@ -220,6 +221,7 @@ async def fetch_au_buildings(
                 osm_id="au-starter-roof",
                 polygon=starter_poly,
                 height_m=DEFAULT_BUILDING_HEIGHT_M,
+                is_target=True,
                 name="Editable Roof Footprint",
             ),
             [],
@@ -299,6 +301,7 @@ async def fetch_au_cadastral_parcels(
                     osm_id=target.osm_id,
                     polygon=inset,
                     height_m=target.height_m,
+                    is_target=True,
                     name=target.name,
                 )
         return target, neighbors
@@ -312,6 +315,7 @@ async def fetch_au_cadastral_parcels(
                 osm_id="au-starter-roof",
                 polygon=starter_poly,
                 height_m=DEFAULT_BUILDING_HEIGHT_M,
+                is_target=True,
                 name="Editable Roof Footprint",
             ),
             [],
