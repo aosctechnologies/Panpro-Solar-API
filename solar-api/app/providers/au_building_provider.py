@@ -95,9 +95,9 @@ def _parse_geojson_buildings(
         raw_id = props.get("ID") or props.get("OBJECTID") or idx
         bldg_id = f"{id_prefix}-{raw_id}"
 
-        block = props.get("BLOCK")
-        section = props.get("SECTION")
-        division = props.get("DIVISION")
+        block = props.get("BLOCK") or props.get("BLOCK_NUMBER")
+        section = props.get("SECTION") or props.get("SECTION_NUMBER")
+        division = props.get("DIVISION") or props.get("DIVISION_NAME")
         bldg_name: str | None = None
         if block and section and division:
             bldg_name = f"Block {block}, Section {section}, {str(division).title()}"
@@ -177,6 +177,20 @@ async def fetch_au_buildings(
             candidates = _parse_geojson_buildings(payload, frame, "act-bldg")
         except Exception as exc:
             logger.debug("ACT building footprint lookup failed: %s", exc)
+
+        if not candidates:
+            try:
+                blocks_payload = await _query_arcgis_geojson(
+                    url=settings.act_blocks_url,
+                    lat=lat,
+                    lon=lon,
+                    radius_m=radius_m,
+                    out_fields="OBJECTID,ID,BLOCK_NUMBER,SECTION_NUMBER,DIVISION_NAME",
+                )
+                raw_blocks = _parse_geojson_buildings(blocks_payload, frame, "act-block")
+                candidates = [c for c in raw_blocks if c[1].area <= 5000.0 and c[4] is not None]
+            except Exception as exc:
+                logger.debug("ACT cadastral block lookup failed: %s", exc)
 
     # 2. Western Australia (SLIP Buildings and Structures)
     elif -35.20 <= lat <= -13.60 and 112.90 <= lon <= 129.05:
