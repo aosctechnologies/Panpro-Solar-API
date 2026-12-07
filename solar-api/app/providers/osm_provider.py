@@ -215,4 +215,20 @@ async def fetch_osm_buildings(
         # Graceful degradation when Overpass is overloaded or rate-limited
         payload = {"elements": []}
 
-    return parse_overpass_buildings(payload, frame)
+    target, neighbors = parse_overpass_buildings(payload, frame)
+    if target.osm_id != "placeholder-target":
+        return target, neighbors
+
+    # 5. Last-resort GIS cadastral parcel fallback (ACT / NSW / QLD) when no roof footprint exists
+    from app.providers.au_building_provider import fetch_au_cadastral_parcels
+
+    try:
+        parcel_target, parcel_neighbors = await fetch_au_cadastral_parcels(
+            lat, lon, radius_m, frame, target_building_id=target_building_id
+        )
+        if parcel_target.osm_id != "placeholder-target":
+            return parcel_target, parcel_neighbors
+    except Exception:
+        pass
+
+    return target, neighbors

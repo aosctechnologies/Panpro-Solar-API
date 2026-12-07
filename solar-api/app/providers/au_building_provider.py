@@ -178,20 +178,6 @@ async def fetch_au_buildings(
         except Exception as exc:
             logger.debug("ACT building footprint lookup failed: %s", exc)
 
-        if not candidates:
-            try:
-                blocks_payload = await _query_arcgis_geojson(
-                    url=settings.act_blocks_url,
-                    lat=lat,
-                    lon=lon,
-                    radius_m=radius_m,
-                    out_fields="OBJECTID,ID,BLOCK_NUMBER,SECTION_NUMBER,DIVISION_NAME",
-                )
-                raw_blocks = _parse_geojson_buildings(blocks_payload, frame, "act-block")
-                candidates = [c for c in raw_blocks if c[1].area <= 5000.0 and c[4] is not None]
-            except Exception as exc:
-                logger.debug("ACT cadastral block lookup failed: %s", exc)
-
     # 2. Western Australia (SLIP Buildings and Structures)
     elif -35.20 <= lat <= -13.60 and 112.90 <= lon <= 129.05:
         try:
@@ -206,7 +192,36 @@ async def fetch_au_buildings(
         except Exception as exc:
             logger.debug("WA building footprint lookup failed: %s", exc)
 
-    # 3. New South Wales (SIX Maps NSW Cadastre Lots)
+    return select_primary_dwelling(candidates, target_building_id=target_building_id)
+
+
+async def fetch_au_cadastral_parcels(
+    lat: float,
+    lon: float,
+    radius_m: float,
+    frame: LocalMetricFrame,
+    target_building_id: str | None = None,
+) -> tuple[OsmBuilding, list[OsmBuilding]]:
+    """Last-resort GIS cadastral parcel fallback when no roof-footprint provider has the building."""
+    settings = get_settings()
+    candidates: list[tuple[str, Polygon, float, float, str | None]] = []
+
+    # ACT Cadastral Blocks
+    if -35.95 <= lat <= -35.10 and 148.75 <= lon <= 149.45:
+        try:
+            blocks_payload = await _query_arcgis_geojson(
+                url=settings.act_blocks_url,
+                lat=lat,
+                lon=lon,
+                radius_m=radius_m,
+                out_fields="OBJECTID,ID,BLOCK_NUMBER,SECTION_NUMBER,DIVISION_NAME",
+            )
+            raw_blocks = _parse_geojson_buildings(blocks_payload, frame, "act-block")
+            candidates = [c for c in raw_blocks if c[1].area <= 5000.0 and c[4] is not None]
+        except Exception as exc:
+            logger.debug("ACT cadastral block lookup failed: %s", exc)
+
+    # New South Wales (SIX Maps NSW Cadastre Lots)
     elif -37.55 <= lat <= -28.15 and 140.95 <= lon <= 153.65:
         try:
             payload = await _query_arcgis_geojson(
@@ -221,7 +236,7 @@ async def fetch_au_buildings(
         except Exception as exc:
             logger.debug("NSW cadastral parcel lookup failed: %s", exc)
 
-    # 4. Queensland (QLD Spatial LandParcelPropertyFramework)
+    # Queensland (QLD Spatial LandParcelPropertyFramework)
     elif -29.20 <= lat <= -9.00 and 137.95 <= lon <= 153.60:
         try:
             payload = await _query_arcgis_geojson(
