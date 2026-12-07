@@ -192,7 +192,25 @@ async def fetch_au_buildings(
         except Exception as exc:
             logger.debug("WA building footprint lookup failed: %s", exc)
 
-    return select_primary_dwelling(candidates, target_building_id=target_building_id)
+    target, neighbors = select_primary_dwelling(candidates, target_building_id=target_building_id)
+    if target.osm_id != "placeholder-target":
+        return target, neighbors
+
+    # Final Australia-wide fallback (covers VIC, WA, SA, TAS, NT & any unmapped lot)
+    # Provides a 14m x 12m starter footprint at (lat, lon) so the user can enter Roof View and refine with Edit Roof.
+    if -44.0 <= lat <= -10.0 and 112.0 <= lon <= 154.5:
+        starter_poly = Polygon([(-7.0, -6.0), (7.0, -6.0), (7.0, 6.0), (-7.0, 6.0), (-7.0, -6.0)])
+        return (
+            OsmBuilding(
+                osm_id="au-starter-roof",
+                polygon=starter_poly,
+                height_m=DEFAULT_BUILDING_HEIGHT_M,
+                name="Editable Roof Footprint",
+            ),
+            [],
+        )
+
+    return target, neighbors
 
 
 async def fetch_au_cadastral_parcels(
@@ -251,4 +269,22 @@ async def fetch_au_cadastral_parcels(
         except Exception as exc:
             logger.debug("QLD cadastral parcel lookup failed: %s", exc)
 
-    return select_primary_dwelling(candidates, target_building_id=target_building_id)
+    target, neighbors = select_primary_dwelling(candidates, target_building_id=target_building_id)
+    if target.osm_id != "placeholder-target":
+        return target, neighbors
+
+    # Final Australia-wide fallback (covers VIC, WA, SA, TAS, NT & any unmapped lot)
+    # Provides a 14m x 12m starter footprint at (lat, lon) so the user can enter Roof View and refine with Edit Roof.
+    if -44.0 <= lat <= -10.0 and 112.0 <= lon <= 154.5:
+        starter_poly = Polygon([(-7.0, -6.0), (7.0, -6.0), (7.0, 6.0), (-7.0, 6.0), (-7.0, -6.0)])
+        return (
+            OsmBuilding(
+                osm_id="au-starter-roof",
+                polygon=starter_poly,
+                height_m=DEFAULT_BUILDING_HEIGHT_M,
+                name="Editable Roof Footprint",
+            ),
+            [],
+        )
+
+    return target, neighbors
