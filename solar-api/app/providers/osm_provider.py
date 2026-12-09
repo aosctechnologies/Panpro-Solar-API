@@ -182,6 +182,16 @@ async def fetch_osm_buildings(
     except Exception:
         pass
 
+    # 2b. Regional Australian Government Building Footprints (ACT, QLD, WA)
+    from app.providers.au_regional_buildings_provider import fetch_au_regional_buildings
+
+    try:
+        au_target, au_neighbors = await fetch_au_regional_buildings(lat, lon, radius_m, frame)
+        if au_target is not None:
+            return au_target, au_neighbors
+    except Exception:
+        pass
+
     # 3. Secondary fallback: High-speed authentic vector tiles from OpenFreeMap
     from app.providers.openfreemap_provider import fetch_openfreemap_buildings
 
