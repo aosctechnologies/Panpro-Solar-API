@@ -188,16 +188,20 @@ async def fetch_au_regional_buildings(
         return None, []
 
     origin = Point(0.0, 0.0)
-    closest_idx = -1
-    closest_dist = float("inf")
-    for idx, bldg in enumerate(all_buildings):
-        dist = bldg.polygon.distance(origin)
-        if dist < closest_dist:
-            closest_dist = dist
-            closest_idx = idx
-
-    if closest_idx < 0 or closest_dist > HOME_MATCH_MAX_M:
+    candidates = [
+        (idx, bldg, bldg.polygon.distance(origin))
+        for idx, bldg in enumerate(all_buildings)
+        if bldg.polygon.distance(origin) <= HOME_MATCH_MAX_M
+    ]
+    if not candidates:
         return None, []
+
+    # Prefer the main house (largest area >= 40 m²) within 25 m, otherwise closest
+    near_main = [c for c in candidates if c[2] <= 25.0 and c[1].polygon.area >= 40.0]
+    if near_main:
+        closest_idx = max(near_main, key=lambda c: c[1].polygon.area)[0]
+    else:
+        closest_idx = min(candidates, key=lambda c: c[2])[0]
 
     target_raw = all_buildings[closest_idx]
     target = OsmBuilding(
